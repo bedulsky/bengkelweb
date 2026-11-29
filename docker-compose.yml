@@ -1,0 +1,40 @@
+services:
+  web:
+    build: .
+    container_name: bengkel_web
+    ports:
+      - "8080:80"
+    environment:
+      - DB_HOST=bengkel_db
+      - DB_USER=root
+      - DB_PASS=root123
+      - DB_NAME=bengkel_db
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - bengkel_net
+
+  db:
+    image: mysql:8.0
+    container_name: bengkel_db
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: bengkel_db
+    volumes:
+      - ./database.sql:/docker-entrypoint-initdb.d/database.sql
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot123"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - bengkel_net
+
+volumes:
+  db_data:
+
+networks:
+  bengkel_net:
+    driver: bridge
