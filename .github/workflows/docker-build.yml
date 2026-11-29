@@ -1,0 +1,26 @@
+name: Build Docker Image Web Bengkel
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build-docker:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ambil kode terbaru dari branch main
+        uses: actions/checkout@v4
+
+      - name: Verifikasi struktur file & Dockerfile
+        run: ls -la
+
+      - name: Build Docker Image Web Bengkel
+        run: docker build -t bengkelweb-app:latest .
+
+      - name: Verifikasi Docker Image berhasil dibuat
+        run: docker images
