@@ -37,13 +37,13 @@ if (!$layanan_result) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Booking Slot — BENGKELACONG</title>
-    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=3">
+    <link rel="icon" type="image/png" href="favicon.png?v=4"><link rel="icon" type="image/svg+xml" href="favicon.svg?v=4"><link rel="apple-touch-icon" href="favicon.png?v=4">
     <link rel="stylesheet" href="assets/css/titanium.css?v=3">
 </head>
 <body>
 <header class="ti-header">
     <a href="index.php" class="ti-logo">
-        <span class="ti-logo-mark">BA</span>
+        <span class="ti-logo-mark"><svg width="20" height="20" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 44 A 20 20 0 1 1 50 44" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round"/><rect x="23" y="20" width="18" height="12" rx="2.5" fill="#FFFFFF"/><path d="M32 32 L32 46" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="47" r="4.5" fill="#0B0C0E" stroke="#FFFFFF" stroke-width="2.5"/></svg></span>
         <span>BENGKELACONG</span>
         <span class="ti-logo-sub">TI-GARAGE</span>
     </a>

@@ -44,3 +44,30 @@ INSERT INTO layanan (nama_layanan, deskripsi, harga, estimasi_waktu) VALUES
 ('Ganti Oli Mesin', 'Penggantian oli mesin berkala menggunakan oli berkualitas.', 75000.00, '30 Menit'),
 ('Tune Up & Pembersihan Karbu/Injeksi', 'Pembersihan komponen pembakaran agar tarikan mesin enteng.', 150000.00, '60 Menit'),
 ('Service CVT / Matic', 'Pembersihan dan pengecekan komponen CVT motor matic.', 100000.00, '45 Menit');
+CREATE TABLE IF NOT EXISTS riwayat_pengerjaan (
+    id_riwayat INT AUTO_INCREMENT PRIMARY KEY,
+    id_transaksi INT NOT NULL,
+    nama_pelanggan VARCHAR(100),
+    telepon VARCHAR(30),
+    merek_kendaraan VARCHAR(100),
+    plat_nomor VARCHAR(30),
+    nama_layanan VARCHAR(100),
+    harga DECIMAL(12,2) DEFAULT 0,
+    total_biaya DECIMAL(12,2) DEFAULT 0,
+    tanggal_booking DATE NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS riwayat_pengerjaan (
+    id_riwayat INT AUTO_INCREMENT PRIMARY KEY,
+    id_transaksi INT NOT NULL,
+    nama_pelanggan VARCHAR(100),
+    telepon VARCHAR(30),
+    merek_kendaraan VARCHAR(100),
+    plat_nomor VARCHAR(30),
+    nama_layanan VARCHAR(100),
+    harga DECIMAL(12,2) DEFAULT 0,
+    total_biaya DECIMAL(12,2) DEFAULT 0,
+    tanggal_booking DATE NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
