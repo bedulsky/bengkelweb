@@ -22,6 +22,10 @@
             border-color: var(--accent-orange);
             box-shadow: 0 0 28px rgba(255, 85, 0, 0.28);
         }
+        .rpm-widget.backfire-flash {
+            border-color: #38BDF8;
+            box-shadow: 0 0 34px rgba(56, 189, 248, 0.45);
+        }
         .rpm-top {
             display: flex;
             justify-content: space-between;
@@ -44,12 +48,17 @@
             width: 8px;
             height: 8px;
             border-radius: 50%;
-            background: #2A2E39;
-            transition: all 0.15s ease;
+            background: var(--accent-emerald);
+            box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+            transition: all 0.12s ease;
         }
         .rpm-widget.revving .shift-led {
             background: #FF3B00;
             box-shadow: 0 0 12px #FF3B00, 0 0 20px #FF8A00;
+        }
+        .rpm-widget.backfire-flash .shift-led {
+            background: #38BDF8;
+            box-shadow: 0 0 16px #38BDF8, 0 0 26px #FFFFFF;
         }
         .rpm-readout {
             font-size: 18px;
@@ -162,16 +171,16 @@
                     <a href="check-status.php" class="btn-titanium-ghost">Cek Status Plat Nomor</a>
                 </div>
 
-                <!-- Interactive Digital Tachometer & RPM Gauge + Zero-Lag Engine Synth -->
+                <!-- Interactive Rotary Tachometer + Backfire Synth -->
                 <div class="rpm-widget" id="rpm-widget">
                     <div class="rpm-top">
                         <div class="rpm-title">
                             <span class="shift-led"></span>
-                            <span id="rpm-state">ECU ENGINE IDLE // READY</span>
-                            <button type="button" class="rev-trigger-btn" id="btn-throttle">REV TEST ⚡</button>
-                            <button type="button" class="mute-btn" id="btn-mute" title="Toggle Engine Sound">🔊 SFX: ON</button>
+                            <span id="rpm-state">ROTARY IDLE // BRAP-BRAP</span>
+                            <button type="button" class="rev-trigger-btn" id="btn-throttle">REV + BACKFIRE ⚡</button>
+                            <button type="button" class="mute-btn" id="btn-mute" title="Mute / Unmute Engine">🔊 AUDIO: ON</button>
                         </div>
-                        <div class="rpm-readout"><span id="rpm-num">1,150</span> <small style="font-size:11px; color:var(--text-secondary);">RPM</small></div>
+                        <div class="rpm-readout"><span id="rpm-num">1,250</span> <small style="font-size:11px; color:var(--text-secondary);">RPM</small></div>
                     </div>
                     <div class="rpm-bars" id="rpm-bars"></div>
                     <div class="rpm-scale">
@@ -245,7 +254,7 @@
     const navMenu = document.getElementById('nav-menu');
     mobileMenu.addEventListener('click', () => { navMenu.classList.toggle('active'); });
 
-    // Interactive RPM Tachometer + Zero-Lag Web Audio Engine Exhaust Synth
+    // Interactive Rotary Tachometer + Bridgeport Idle + Backfire Pops & Bangs
     const barsContainer = document.getElementById('rpm-bars');
     const rpmNum = document.getElementById('rpm-num');
     const rpmState = document.getElementById('rpm-state');
@@ -262,18 +271,22 @@
     }
     const segments = document.querySelectorAll('.rpm-seg');
 
-    let currentRpm = 1150;
+    let currentRpm = 1250;
     let isRevving = false;
     let isMuted = false;
+    let peakReached = false;
 
-    // Web Audio API Engine Synth (0 KB asset, hardware-accelerated)
+    // Web Audio API Rotary & Backfire Engine
     let audioCtx = null;
-    let oscPrimary = null;
-    let oscSub = null;
+    let oscRotor1 = null;
+    let oscRotor2 = null;
+    let brapLfo = null;
+    let brapGain = null;
     let exhaustFilter = null;
     let masterGain = null;
+    let noiseBuffer = null;
 
-    function initEngineAudio() {
+    function initRotaryAudio() {
         if (audioCtx) {
             if (audioCtx.state === 'suspended') audioCtx.resume();
             return;
@@ -281,55 +294,147 @@
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         audioCtx = new AudioContext();
 
-        oscPrimary = audioCtx.createOscillator();
-        oscSub = audioCtx.createOscillator();
+        // Twin-rotor sawtooth oscillators
+        oscRotor1 = audioCtx.createOscillator();
+        oscRotor2 = audioCtx.createOscillator();
+        oscRotor1.type = 'sawtooth';
+        oscRotor2.type = 'sawtooth';
+        oscRotor1.frequency.value = 42;
+        oscRotor2.frequency.value = 42.8;
+
+        // Bridgeport "brap-brap-brap" LFO modulation
+        brapLfo = audioCtx.createOscillator();
+        brapLfo.type = 'sine';
+        brapLfo.frequency.value = 6.8; // Characteristic rotary lumpiness
+
+        brapGain = audioCtx.createGain();
+        brapGain.gain.value = 0.045;
+
+        const engineBaseGain = audioCtx.createGain();
+        engineBaseGain.gain.value = 0.06;
+
         exhaustFilter = audioCtx.createBiquadFilter();
-        masterGain = audioCtx.createGain();
-
-        oscPrimary.type = 'sawtooth';
-        oscSub.type = 'triangle';
-        oscPrimary.frequency.value = 38;
-        oscSub.frequency.value = 19;
-
         exhaustFilter.type = 'lowpass';
-        exhaustFilter.frequency.value = 160;
-        exhaustFilter.Q.value = 4.5;
+        exhaustFilter.frequency.value = 210;
+        exhaustFilter.Q.value = 5.2;
 
-        masterGain.gain.value = 0.0;
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = isMuted ? 0.0 : 0.85;
 
-        oscPrimary.connect(exhaustFilter);
-        oscSub.connect(exhaustFilter);
-        exhaustFilter.connect(masterGain);
+        // Connect LFO to modulate engine amplitude for rotary brap-brap idle
+        brapLfo.connect(brapGain);
+        brapGain.connect(engineBaseGain.gain);
+
+        oscRotor1.connect(exhaustFilter);
+        oscRotor2.connect(exhaustFilter);
+        exhaustFilter.connect(engineBaseGain);
+        engineBaseGain.connect(masterGain);
         masterGain.connect(audioCtx.destination);
 
-        oscPrimary.start();
-        oscSub.start();
+        // Pre-generate white noise buffer for exhaust backfire pops
+        const bufferSize = audioCtx.sampleRate * 0.4;
+        noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = Math.random() * 2 - 1;
+        }
+
+        oscRotor1.start();
+        oscRotor2.start();
+        brapLfo.start();
     }
 
-    function updateEngineSound(rpm) {
+    // Trigger realistic exhaust backfire pop + blue flame flash
+    function triggerBackfirePop(delaySec = 0, intensity = 1.0) {
+        if (isMuted || !audioCtx || !noiseBuffer) return;
+        const startTime = audioCtx.currentTime + delaySec;
+
+        // Noise crackle burst
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = noiseBuffer;
+
+        const popFilter = audioCtx.createBiquadFilter();
+        popFilter.type = 'bandpass';
+        popFilter.frequency.setValueAtTime(520 + Math.random() * 320, startTime);
+        popFilter.Q.value = 1.4;
+
+        const popGain = audioCtx.createGain();
+        popGain.gain.setValueAtTime(0.001, startTime);
+        popGain.gain.exponentialRampToValueAtTime(0.32 * intensity, startTime + 0.012);
+        popGain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.16);
+
+        // Low-end exhaust thump
+        const thumpOsc = audioCtx.createOscillator();
+        thumpOsc.type = 'triangle';
+        thumpOsc.frequency.setValueAtTime(125, startTime);
+        thumpOsc.frequency.exponentialRampToValueAtTime(34, startTime + 0.14);
+
+        const thumpGain = audioCtx.createGain();
+        thumpGain.gain.setValueAtTime(0.28 * intensity, startTime);
+        thumpGain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.15);
+
+        noise.connect(popFilter);
+        popFilter.connect(popGain);
+        popGain.connect(masterGain);
+
+        thumpOsc.connect(thumpGain);
+        thumpGain.connect(masterGain);
+
+        noise.start(startTime);
+        noise.stop(startTime + 0.18);
+        thumpOsc.start(startTime);
+        thumpOsc.stop(startTime + 0.16);
+
+        // Visual flash on RPM widget synced with backfire
+        setTimeout(() => {
+            rpmWidget.classList.add('backfire-flash');
+            rpmState.textContent = 'EXHAUST BACKFIRE // POP!';
+            setTimeout(() => {
+                rpmWidget.classList.remove('backfire-flash');
+                if (!isRevving) rpmState.textContent = 'ROTARY IDLE // BRAP-BRAP';
+            }, 130);
+        }, delaySec * 1000);
+    }
+
+    function updateRotarySound(rpm) {
         if (!audioCtx || !masterGain) return;
         const now = audioCtx.currentTime;
-        if (isMuted || !isRevving) {
-            masterGain.gain.setTargetAtTime(0.0, now, 0.08);
+        if (isMuted) {
+            masterGain.gain.setTargetAtTime(0.0, now, 0.05);
             return;
         }
-        // Map 1,000 - 12,000 RPM to realistic 4-cylinder exhaust firing frequency
-        const baseFreq = 32 + (rpm / 12000) * 165;
-        oscPrimary.frequency.setTargetAtTime(baseFreq, now, 0.04);
-        oscSub.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.04);
-        exhaustFilter.frequency.setTargetAtTime(180 + (rpm / 12000) * 950, now, 0.05);
-        masterGain.gain.setTargetAtTime(0.09, now, 0.05);
+        masterGain.gain.setTargetAtTime(0.9, now, 0.05);
+
+        // Rotary pitch scales cleanly from lumpy idle to screaming 12K redline
+        const baseFreq = 36 + (rpm / 12000) * 210;
+        oscRotor1.frequency.setTargetAtTime(baseFreq, now, 0.035);
+        oscRotor2.frequency.setTargetAtTime(baseFreq * 1.018, now, 0.035);
+        exhaustFilter.frequency.setTargetAtTime(200 + (rpm / 12000) * 1450, now, 0.04);
+
+        // Strong "brap-brap" pulse at idle, smooth scream at high RPM
+        const lfoDepth = rpm < 2400 ? 0.048 : 0.006;
+        const lfoSpeed = rpm < 2400 ? 6.8 + (Math.random() * 0.6 - 0.3) : 24;
+        brapGain.gain.setTargetAtTime(lfoDepth, now, 0.06);
+        brapLfo.frequency.setTargetAtTime(lfoSpeed, now, 0.06);
     }
 
-    btnMute.addEventListener('click', () => {
+    // Auto-start rotary idle on first user interaction anywhere on the page
+    ['pointerdown', 'keydown'].forEach(evt => {
+        window.addEventListener(evt, () => {
+            if (!isMuted) initRotaryAudio();
+        }, { once: true });
+    });
+
+    btnMute.addEventListener('click', (e) => {
+        e.stopPropagation();
         isMuted = !isMuted;
         if (isMuted) {
             btnMute.textContent = '🔇 MUTED';
             btnMute.classList.add('muted');
         } else {
-            btnMute.textContent = '🔊 SFX: ON';
+            btnMute.textContent = '🔊 AUDIO: ON';
             btnMute.classList.remove('muted');
-            initEngineAudio();
+            initRotaryAudio();
         }
     });
 
@@ -347,34 +452,46 @@
     }
 
     setInterval(() => {
+        // Idle lopes rhythmically between 1,100 and 1,450 RPM like a ported rotary
+        const idlePulse = 1260 + Math.sin(Date.now() / 110) * 170;
         const target = isRevving
-            ? 11200 + (Math.random() * 650 - 250)
-            : 1120 + (Math.random() * 140 - 70);
-        currentRpm += (target - currentRpm) * 0.32;
+            ? 11400 + (Math.random() * 600 - 200)
+            : idlePulse;
+        currentRpm += (target - currentRpm) * 0.34;
+        if (currentRpm > 7500) peakReached = true;
         renderRpm(currentRpm);
-        updateEngineSound(currentRpm);
-    }, 65);
+        updateRotarySound(currentRpm);
+    }, 60);
 
     function startRev() {
-        if (!isMuted) initEngineAudio();
+        if (!isMuted) initRotaryAudio();
         isRevving = true;
         rpmWidget.classList.add('revving');
-        rpmState.textContent = 'DYNO THROTTLE // PEAK POWER';
+        rpmState.textContent = 'ROTARY SCREAM // 11.5K RPM';
     }
+
     function stopRev() {
+        if (isRevving && peakReached) {
+            // Fire sequential exhaust backfire pops on throttle lift-off!
+            triggerBackfirePop(0.06, 1.0);
+            triggerBackfirePop(0.24, 0.85);
+            if (Math.random() > 0.35) triggerBackfirePop(0.44, 0.65);
+            peakReached = false;
+        }
         isRevving = false;
         rpmWidget.classList.remove('revving');
-        rpmState.textContent = 'ECU ENGINE IDLE // READY';
+        rpmState.textContent = 'ROTARY IDLE // BRAP-BRAP';
     }
 
     ctaRev.addEventListener('mouseenter', startRev);
     ctaRev.addEventListener('mouseleave', stopRev);
     btnThrottle.addEventListener('mouseenter', startRev);
     btnThrottle.addEventListener('mouseleave', stopRev);
-    btnThrottle.addEventListener('click', () => {
-        if (!isMuted) initEngineAudio();
+    btnThrottle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!isMuted) initRotaryAudio();
         startRev();
-        setTimeout(stopRev, 1600);
+        setTimeout(stopRev, 1300);
     });
 </script>
 </body>
