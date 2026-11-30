@@ -22,9 +22,9 @@
             border-color: var(--accent-orange);
             box-shadow: 0 0 28px rgba(255, 85, 0, 0.28);
         }
-        .rpm-widget.backfire-flash {
+        .rpm-widget.flutter-flash {
             border-color: #38BDF8;
-            box-shadow: 0 0 34px rgba(56, 189, 248, 0.45);
+            box-shadow: 0 0 32px rgba(56, 189, 248, 0.42);
         }
         .rpm-top {
             display: flex;
@@ -56,12 +56,12 @@
             background: #FF3B00;
             box-shadow: 0 0 12px #FF3B00, 0 0 20px #FF8A00;
         }
-        .rpm-widget.backfire-flash .shift-led {
+        .rpm-widget.flutter-flash .shift-led {
             background: #38BDF8;
-            box-shadow: 0 0 16px #38BDF8, 0 0 26px #FFFFFF;
+            box-shadow: 0 0 16px #38BDF8, 0 0 24px #FFFFFF;
         }
         .rpm-readout {
-            font-size: 18px;
+            font-size: 17px;
             font-weight: 700;
             color: var(--text-primary);
             transition: color 0.2s;
@@ -171,20 +171,24 @@
                     <a href="check-status.php" class="btn-titanium-ghost">Cek Status Plat Nomor</a>
                 </div>
 
-                <!-- Interactive Rotary Tachometer + Backfire Synth -->
+                <!-- Interactive Diesel Turbo ("Cumi-Cumi Darat") + Stututu Flutter Synth -->
                 <div class="rpm-widget" id="rpm-widget">
                     <div class="rpm-top">
                         <div class="rpm-title">
                             <span class="shift-led"></span>
-                            <span id="rpm-state">ROTARY IDLE // BRAP-BRAP</span>
-                            <button type="button" class="rev-trigger-btn" id="btn-throttle">REV + BACKFIRE ⚡</button>
+                            <span id="rpm-state">DIESEL TURBO IDLE // 0.2 BAR</span>
+                            <button type="button" class="rev-trigger-btn" id="btn-throttle">SPOOL + STUTUTU ⚡</button>
                             <button type="button" class="mute-btn" id="btn-mute" title="Mute / Unmute Engine">🔊 AUDIO: ON</button>
                         </div>
-                        <div class="rpm-readout"><span id="rpm-num">1,250</span> <small style="font-size:11px; color:var(--text-secondary);">RPM</small></div>
+                        <div class="rpm-readout">
+                            <span id="rpm-num">850</span> <small style="font-size:11px; color:var(--text-secondary);">RPM</small>
+                            <span style="color:var(--border-specular); margin:0 4px;">|</span>
+                            <span id="boost-num" style="color:var(--accent-amber);">0.2</span> <small style="font-size:11px; color:var(--text-secondary);">BAR</small>
+                        </div>
                     </div>
                     <div class="rpm-bars" id="rpm-bars"></div>
                     <div class="rpm-scale">
-                        <span>0</span><span>2K</span><span>4K</span><span>6K</span><span>8K</span><span>10K</span><span style="color:#FF3B00; font-weight:700;">12K REDLINE</span>
+                        <span>0</span><span>1K</span><span>2K</span><span>3K</span><span>4K</span><span style="color:#FF3B00; font-weight:700;">4.8K DIESEL REDLINE</span>
                     </div>
                 </div>
             </div>
@@ -254,9 +258,10 @@
     const navMenu = document.getElementById('nav-menu');
     mobileMenu.addEventListener('click', () => { navMenu.classList.toggle('active'); });
 
-    // Interactive Rotary Tachometer + Bridgeport Idle + Backfire Pops & Bangs
+    // Diesel "Cumi-Cumi Darat" Tachometer + Turbo Spool + "Stututu" Compressor Surge Synth
     const barsContainer = document.getElementById('rpm-bars');
     const rpmNum = document.getElementById('rpm-num');
+    const boostNum = document.getElementById('boost-num');
     const rpmState = document.getElementById('rpm-state');
     const rpmWidget = document.getElementById('rpm-widget');
     const ctaRev = document.getElementById('cta-rev');
@@ -271,22 +276,25 @@
     }
     const segments = document.querySelectorAll('.rpm-seg');
 
-    let currentRpm = 1250;
+    let currentRpm = 850;
+    let currentBoost = 0.2;
     let isRevving = false;
     let isMuted = false;
-    let peakReached = false;
+    let spoolCharged = false;
 
-    // Web Audio API Rotary & Backfire Engine
+    // Web Audio API Diesel Clatter + Turbo Whistle + Stututu Flutter
     let audioCtx = null;
-    let oscRotor1 = null;
-    let oscRotor2 = null;
-    let brapLfo = null;
-    let brapGain = null;
-    let exhaustFilter = null;
+    let oscDiesel = null;
+    let oscSub = null;
+    let clatterLfo = null;
+    let clatterGain = null;
+    let dieselFilter = null;
+    let turboOsc = null;
+    let turboGain = null;
     let masterGain = null;
     let noiseBuffer = null;
 
-    function initRotaryAudio() {
+    function initDieselAudio() {
         if (audioCtx) {
             if (audioCtx.state === 'suspended') audioCtx.resume();
             return;
@@ -294,134 +302,163 @@
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         audioCtx = new AudioContext();
 
-        // Twin-rotor sawtooth oscillators
-        oscRotor1 = audioCtx.createOscillator();
-        oscRotor2 = audioCtx.createOscillator();
-        oscRotor1.type = 'sawtooth';
-        oscRotor2.type = 'sawtooth';
-        oscRotor1.frequency.value = 42;
-        oscRotor2.frequency.value = 42.8;
+        // Heavy low-RPM 4-cyl diesel rumble + injector clatter modulation
+        oscDiesel = audioCtx.createOscillator();
+        oscSub = audioCtx.createOscillator();
+        oscDiesel.type = 'sawtooth';
+        oscSub.type = 'square';
+        oscDiesel.frequency.value = 28;
+        oscSub.frequency.value = 14;
 
-        // Bridgeport "brap-brap-brap" LFO modulation
-        brapLfo = audioCtx.createOscillator();
-        brapLfo.type = 'sine';
-        brapLfo.frequency.value = 6.8; // Characteristic rotary lumpiness
+        clatterLfo = audioCtx.createOscillator();
+        clatterLfo.type = 'sawtooth';
+        clatterLfo.frequency.value = 14.5; // Characteristic diesel knock cadence
 
-        brapGain = audioCtx.createGain();
-        brapGain.gain.value = 0.045;
+        clatterGain = audioCtx.createGain();
+        clatterGain.gain.value = 0.04;
 
         const engineBaseGain = audioCtx.createGain();
-        engineBaseGain.gain.value = 0.06;
+        engineBaseGain.gain.value = 0.075;
 
-        exhaustFilter = audioCtx.createBiquadFilter();
-        exhaustFilter.type = 'lowpass';
-        exhaustFilter.frequency.value = 210;
-        exhaustFilter.Q.value = 5.2;
+        dieselFilter = audioCtx.createBiquadFilter();
+        dieselFilter.type = 'lowpass';
+        dieselFilter.frequency.value = 185;
+        dieselFilter.Q.value = 3.8;
+
+        // Turbocharger turbine spool whistle
+        turboOsc = audioCtx.createOscillator();
+        turboOsc.type = 'sine';
+        turboOsc.frequency.value = 1400;
+
+        turboGain = audioCtx.createGain();
+        turboGain.gain.value = 0.004;
 
         masterGain = audioCtx.createGain();
-        masterGain.gain.value = isMuted ? 0.0 : 0.85;
+        masterGain.gain.value = isMuted ? 0.0 : 0.9;
 
-        // Connect LFO to modulate engine amplitude for rotary brap-brap idle
-        brapLfo.connect(brapGain);
-        brapGain.connect(engineBaseGain.gain);
+        clatterLfo.connect(clatterGain);
+        clatterGain.connect(engineBaseGain.gain);
 
-        oscRotor1.connect(exhaustFilter);
-        oscRotor2.connect(exhaustFilter);
-        exhaustFilter.connect(engineBaseGain);
+        oscDiesel.connect(dieselFilter);
+        oscSub.connect(dieselFilter);
+        dieselFilter.connect(engineBaseGain);
         engineBaseGain.connect(masterGain);
+
+        turboOsc.connect(turboGain);
+        turboGain.connect(masterGain);
+
         masterGain.connect(audioCtx.destination);
 
-        // Pre-generate white noise buffer for exhaust backfire pops
-        const bufferSize = audioCtx.sampleRate * 0.4;
+        // Air rush noise buffer for realistic turbo flutter texture
+        const bufferSize = audioCtx.sampleRate * 0.6;
         noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
         const data = noiseBuffer.getChannelData(0);
         for (let i = 0; i < bufferSize; i++) {
             data[i] = Math.random() * 2 - 1;
         }
 
-        oscRotor1.start();
-        oscRotor2.start();
-        brapLfo.start();
+        oscDiesel.start();
+        oscSub.start();
+        clatterLfo.start();
+        turboOsc.start();
     }
 
-    // Trigger realistic exhaust backfire pop + blue flame flash
-    function triggerBackfirePop(delaySec = 0, intensity = 1.0) {
+    // Authentic Turbo Compressor Surge ("STU-TU-TU-TU") on throttle lift-off
+    function triggerTurboStututu() {
         if (isMuted || !audioCtx || !noiseBuffer) return;
-        const startTime = audioCtx.currentTime + delaySec;
+        const now = audioCtx.currentTime;
+        // 5 rapid decreasing-pitch compressor wheel chop pulses
+        const pulses = [
+            { t: 0.03, dur: 0.085, freq: 3100, amp: 0.16 },
+            { t: 0.13, dur: 0.085, freq: 2750, amp: 0.14 },
+            { t: 0.23, dur: 0.090, freq: 2400, amp: 0.11 },
+            { t: 0.34, dur: 0.095, freq: 2050, amp: 0.08 },
+            { t: 0.46, dur: 0.105, freq: 1750, amp: 0.05 }
+        ];
 
-        // Noise crackle burst
-        const noise = audioCtx.createBufferSource();
-        noise.buffer = noiseBuffer;
+        pulses.forEach((p, index) => {
+            const st = now + p.t;
 
-        const popFilter = audioCtx.createBiquadFilter();
-        popFilter.type = 'bandpass';
-        popFilter.frequency.setValueAtTime(520 + Math.random() * 320, startTime);
-        popFilter.Q.value = 1.4;
+            // High-pitched compressor blade chop
+            const chopOsc = audioCtx.createOscillator();
+            chopOsc.type = 'triangle';
+            chopOsc.frequency.setValueAtTime(p.freq, st);
+            chopOsc.frequency.exponentialRampToValueAtTime(p.freq * 0.72, st + p.dur);
 
-        const popGain = audioCtx.createGain();
-        popGain.gain.setValueAtTime(0.001, startTime);
-        popGain.gain.exponentialRampToValueAtTime(0.32 * intensity, startTime + 0.012);
-        popGain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.16);
+            const chopGain = audioCtx.createGain();
+            chopGain.gain.setValueAtTime(0.001, st);
+            chopGain.gain.exponentialRampToValueAtTime(p.amp, st + 0.015);
+            chopGain.gain.exponentialRampToValueAtTime(0.001, st + p.dur);
 
-        // Low-end exhaust thump
-        const thumpOsc = audioCtx.createOscillator();
-        thumpOsc.type = 'triangle';
-        thumpOsc.frequency.setValueAtTime(125, startTime);
-        thumpOsc.frequency.exponentialRampToValueAtTime(34, startTime + 0.14);
+            // Air intake whoosh layer
+            const airNoise = audioCtx.createBufferSource();
+            airNoise.buffer = noiseBuffer;
 
-        const thumpGain = audioCtx.createGain();
-        thumpGain.gain.setValueAtTime(0.28 * intensity, startTime);
-        thumpGain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.15);
+            const airFilter = audioCtx.createBiquadFilter();
+            airFilter.type = 'bandpass';
+            airFilter.frequency.setValueAtTime(p.freq * 0.9, st);
+            airFilter.Q.value = 3.2;
 
-        noise.connect(popFilter);
-        popFilter.connect(popGain);
-        popGain.connect(masterGain);
+            const airGain = audioCtx.createGain();
+            airGain.gain.setValueAtTime(0.001, st);
+            airGain.gain.exponentialRampToValueAtTime(p.amp * 0.85, st + 0.015);
+            airGain.gain.exponentialRampToValueAtTime(0.001, st + p.dur);
 
-        thumpOsc.connect(thumpGain);
-        thumpGain.connect(masterGain);
+            chopOsc.connect(chopGain);
+            chopGain.connect(masterGain);
 
-        noise.start(startTime);
-        noise.stop(startTime + 0.18);
-        thumpOsc.start(startTime);
-        thumpOsc.stop(startTime + 0.16);
+            airNoise.connect(airFilter);
+            airFilter.connect(airGain);
+            airGain.connect(masterGain);
 
-        // Visual flash on RPM widget synced with backfire
-        setTimeout(() => {
-            rpmWidget.classList.add('backfire-flash');
-            rpmState.textContent = 'EXHAUST BACKFIRE // POP!';
+            chopOsc.start(st);
+            chopOsc.stop(st + p.dur + 0.01);
+            airNoise.start(st);
+            airNoise.stop(st + p.dur + 0.01);
+
+            // Sync visual flutter flash
             setTimeout(() => {
-                rpmWidget.classList.remove('backfire-flash');
-                if (!isRevving) rpmState.textContent = 'ROTARY IDLE // BRAP-BRAP';
-            }, 130);
-        }, delaySec * 1000);
+                rpmWidget.classList.add('flutter-flash');
+                rpmState.textContent = 'TURBO FLUTTER // STU-TU-TU!';
+                setTimeout(() => {
+                    rpmWidget.classList.remove('flutter-flash');
+                    if (index === pulses.length - 1 && !isRevving) {
+                        rpmState.textContent = 'DIESEL TURBO IDLE // 0.2 BAR';
+                    }
+                }, 70);
+            }, p.t * 1000);
+        });
     }
 
-    function updateRotarySound(rpm) {
+    function updateDieselSound(rpm, boost) {
         if (!audioCtx || !masterGain) return;
         const now = audioCtx.currentTime;
         if (isMuted) {
             masterGain.gain.setTargetAtTime(0.0, now, 0.05);
             return;
         }
-        masterGain.gain.setTargetAtTime(0.9, now, 0.05);
+        masterGain.gain.setTargetAtTime(0.92, now, 0.05);
 
-        // Rotary pitch scales cleanly from lumpy idle to screaming 12K redline
-        const baseFreq = 36 + (rpm / 12000) * 210;
-        oscRotor1.frequency.setTargetAtTime(baseFreq, now, 0.035);
-        oscRotor2.frequency.setTargetAtTime(baseFreq * 1.018, now, 0.035);
-        exhaustFilter.frequency.setTargetAtTime(200 + (rpm / 12000) * 1450, now, 0.04);
+        // Diesel low-end growl (850 to 4,800 RPM)
+        const norm = Math.min(1, Math.max(0, (rpm - 800) / 4000));
+        const baseFreq = 26 + norm * 78;
+        oscDiesel.frequency.setTargetAtTime(baseFreq, now, 0.04);
+        oscSub.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.04);
+        dieselFilter.frequency.setTargetAtTime(175 + norm * 620, now, 0.05);
 
-        // Strong "brap-brap" pulse at idle, smooth scream at high RPM
-        const lfoDepth = rpm < 2400 ? 0.048 : 0.006;
-        const lfoSpeed = rpm < 2400 ? 6.8 + (Math.random() * 0.6 - 0.3) : 24;
-        brapGain.gain.setTargetAtTime(lfoDepth, now, 0.06);
-        brapLfo.frequency.setTargetAtTime(lfoSpeed, now, 0.06);
+        // Diesel knock cadence speeds up with RPM
+        clatterLfo.frequency.setTargetAtTime(14 + norm * 42, now, 0.04);
+
+        // Turbo spool whistle pitch & volume scale with boost pressure
+        const whistleFreq = 1350 + (boost / 2.6) * 2900;
+        const whistleVol = isRevving ? (0.012 + (boost / 2.6) * 0.065) : 0.003;
+        turboOsc.frequency.setTargetAtTime(whistleFreq, now, 0.05);
+        turboGain.gain.setTargetAtTime(whistleVol, now, 0.06);
     }
 
-    // Auto-start rotary idle on first user interaction anywhere on the page
     ['pointerdown', 'keydown'].forEach(evt => {
         window.addEventListener(evt, () => {
-            if (!isMuted) initRotaryAudio();
+            if (!isMuted) initDieselAudio();
         }, { once: true });
     });
 
@@ -434,13 +471,14 @@
         } else {
             btnMute.textContent = '🔊 AUDIO: ON';
             btnMute.classList.remove('muted');
-            initRotaryAudio();
+            initDieselAudio();
         }
     });
 
-    function renderRpm(val) {
-        rpmNum.textContent = Math.round(val).toLocaleString('en-US');
-        const activeCount = Math.min(totalBars, Math.max(1, Math.round((val / 12000) * totalBars)));
+    function renderGauges(rpmVal, boostVal) {
+        rpmNum.textContent = Math.round(rpmVal).toLocaleString('en-US');
+        boostNum.textContent = boostVal.toFixed(1);
+        const activeCount = Math.min(totalBars, Math.max(1, Math.round((rpmVal / 4800) * totalBars)));
         segments.forEach((seg, idx) => {
             seg.className = 'rpm-seg';
             if (idx < activeCount) {
@@ -452,35 +490,34 @@
     }
 
     setInterval(() => {
-        // Idle lopes rhythmically between 1,100 and 1,450 RPM like a ported rotary
-        const idlePulse = 1260 + Math.sin(Date.now() / 110) * 170;
-        const target = isRevving
-            ? 11400 + (Math.random() * 600 - 200)
-            : idlePulse;
-        currentRpm += (target - currentRpm) * 0.34;
-        if (currentRpm > 7500) peakReached = true;
-        renderRpm(currentRpm);
-        updateRotarySound(currentRpm);
+        const targetRpm = isRevving
+            ? 4550 + (Math.random() * 260 - 100)
+            : 850 + (Math.random() * 55 - 25);
+        const targetBoost = isRevving ? 2.5 : 0.2;
+
+        currentRpm += (targetRpm - currentRpm) * 0.26;
+        currentBoost += (targetBoost - currentBoost) * 0.22;
+
+        if (currentBoost > 1.5) spoolCharged = true;
+        renderGauges(currentRpm, currentBoost);
+        updateDieselSound(currentRpm, currentBoost);
     }, 60);
 
     function startRev() {
-        if (!isMuted) initRotaryAudio();
+        if (!isMuted) initDieselAudio();
         isRevving = true;
         rpmWidget.classList.add('revving');
-        rpmState.textContent = 'ROTARY SCREAM // 11.5K RPM';
+        rpmState.textContent = 'TURBO SPOOLING // FULL BOOST';
     }
 
     function stopRev() {
-        if (isRevving && peakReached) {
-            // Fire sequential exhaust backfire pops on throttle lift-off!
-            triggerBackfirePop(0.06, 1.0);
-            triggerBackfirePop(0.24, 0.85);
-            if (Math.random() > 0.35) triggerBackfirePop(0.44, 0.65);
-            peakReached = false;
+        if (isRevving && spoolCharged) {
+            triggerTurboStututu();
+            spoolCharged = false;
         }
         isRevving = false;
         rpmWidget.classList.remove('revving');
-        rpmState.textContent = 'ROTARY IDLE // BRAP-BRAP';
+        rpmState.textContent = 'DIESEL TURBO IDLE // 0.2 BAR';
     }
 
     ctaRev.addEventListener('mouseenter', startRev);
@@ -489,9 +526,9 @@
     btnThrottle.addEventListener('mouseleave', stopRev);
     btnThrottle.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (!isMuted) initRotaryAudio();
+        if (!isMuted) initDieselAudio();
         startRev();
-        setTimeout(stopRev, 1300);
+        setTimeout(stopRev, 1350);
     });
 </script>
 </body>
