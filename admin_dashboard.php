@@ -384,6 +384,47 @@ if ($q_riw) {
             margin-bottom: 18px;
         }
 
+        .ereceipt-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(5, 7, 10, 0.82);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            padding: 20px;
+        }
+        .ereceipt-modal {
+            width: 100%;
+            max-width: 460px;
+            background: linear-gradient(160deg, #161922 0%, #0C0E12 100%);
+            border: 1px solid rgba(16, 185, 129, 0.55);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), 0 0 40px rgba(16, 185, 129, 0.2);
+            border-radius: 18px;
+            padding: 28px;
+            position: relative;
+            animation: popIn 0.25s ease-out;
+        }
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.94) translateY(8px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .ereceipt-total-box {
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px dashed rgba(16, 185, 129, 0.45);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+            margin: 18px 0;
+        }
+        .ereceipt-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            padding: 7px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
         @media (max-width: 960px) {
             .kpi-grid { grid-template-columns: repeat(2, 1fr); }
             .bay-grid { grid-template-columns: 1fr; }
