@@ -16,11 +16,15 @@
             padding: 16px 20px;
             position: relative;
             overflow: hidden;
-            transition: border-color 0.25s ease, box-shadow 0.25s ease;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
         }
         .rpm-widget.revving {
             border-color: var(--accent-orange);
             box-shadow: 0 0 28px rgba(255, 85, 0, 0.28);
+        }
+        .rpm-widget.limiter-hit {
+            border-color: #FF2A00;
+            box-shadow: 0 0 38px rgba(255, 42, 0, 0.55);
         }
         .rpm-widget.flutter-flash {
             border-color: #38BDF8;
@@ -50,11 +54,16 @@
             border-radius: 50%;
             background: var(--accent-emerald);
             box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
-            transition: all 0.12s ease;
+            transition: all 0.08s ease;
         }
         .rpm-widget.revving .shift-led {
-            background: #FF3B00;
-            box-shadow: 0 0 12px #FF3B00, 0 0 20px #FF8A00;
+            background: #FF6B00;
+            box-shadow: 0 0 12px #FF6B00;
+        }
+        .rpm-widget.limiter-hit .shift-led {
+            background: #FF1E00;
+            box-shadow: 0 0 18px #FF1E00, 0 0 28px #FFFFFF;
+            transform: scale(1.35);
         }
         .rpm-widget.flutter-flash .shift-led {
             background: #38BDF8;
@@ -64,10 +73,11 @@
             font-size: 17px;
             font-weight: 700;
             color: var(--text-primary);
-            transition: color 0.2s;
+            transition: color 0.15s;
         }
-        .rpm-widget.revving .rpm-readout {
-            color: var(--accent-orange);
+        .rpm-widget.revving .rpm-readout,
+        .rpm-widget.limiter-hit .rpm-readout {
+            color: #FF3B00;
         }
         .rpm-bars {
             display: grid;
@@ -80,7 +90,7 @@
             height: 100%;
             border-radius: 3px;
             background: rgba(255, 255, 255, 0.07);
-            transition: background 0.08s ease, transform 0.08s ease, box-shadow 0.08s ease;
+            transition: background 0.06s ease, transform 0.06s ease, box-shadow 0.06s ease;
         }
         .rpm-seg.active-low {
             background: var(--accent-emerald);
@@ -92,8 +102,8 @@
         }
         .rpm-seg.active-red {
             background: #FF3B00;
-            box-shadow: 0 0 10px rgba(255, 59, 0, 0.75);
-            transform: scaleY(1.08);
+            box-shadow: 0 0 12px rgba(255, 59, 0, 0.85);
+            transform: scaleY(1.1);
         }
         .rpm-scale {
             display: flex;
@@ -171,13 +181,13 @@
                     <a href="check-status.php" class="btn-titanium-ghost">Cek Status Plat Nomor</a>
                 </div>
 
-                <!-- Interactive Diesel Turbo ("Cumi-Cumi Darat") + Stututu Flutter Synth -->
+                <!-- Interactive Diesel Hard-Cut Rev Limiter + Turbo Stututu Synth -->
                 <div class="rpm-widget" id="rpm-widget">
                     <div class="rpm-top">
                         <div class="rpm-title">
                             <span class="shift-led"></span>
-                            <span id="rpm-state">DIESEL TURBO IDLE // 0.2 BAR</span>
-                            <button type="button" class="rev-trigger-btn" id="btn-throttle">SPOOL + STUTUTU ⚡</button>
+                            <span id="rpm-state">DIESEL IDLE // 0.2 BAR</span>
+                            <button type="button" class="rev-trigger-btn" id="btn-throttle">GAS MENTOK LIMITER ⚡</button>
                             <button type="button" class="mute-btn" id="btn-mute" title="Mute / Unmute Engine">🔊 AUDIO: ON</button>
                         </div>
                         <div class="rpm-readout">
@@ -188,7 +198,7 @@
                     </div>
                     <div class="rpm-bars" id="rpm-bars"></div>
                     <div class="rpm-scale">
-                        <span>0</span><span>1K</span><span>2K</span><span>3K</span><span>4K</span><span style="color:#FF3B00; font-weight:700;">4.8K DIESEL REDLINE</span>
+                        <span>0</span><span>1K</span><span>2K</span><span>3K</span><span>4K</span><span style="color:#FF3B00; font-weight:700;">4.8K HARD LIMITER</span>
                     </div>
                 </div>
             </div>
@@ -258,7 +268,7 @@
     const navMenu = document.getElementById('nav-menu');
     mobileMenu.addEventListener('click', () => { navMenu.classList.toggle('active'); });
 
-    // Diesel "Cumi-Cumi Darat" Tachometer + Turbo Spool + "Stututu" Compressor Surge Synth
+    // Hard-Cut Rev Limiter (4,800 RPM Mentok) + Diesel Turbo + Stututu Synth
     const barsContainer = document.getElementById('rpm-bars');
     const rpmNum = document.getElementById('rpm-num');
     const boostNum = document.getElementById('boost-num');
@@ -281,14 +291,16 @@
     let isRevving = false;
     let isMuted = false;
     let spoolCharged = false;
+    let limiterPhase = false;
 
-    // Web Audio API Diesel Clatter + Turbo Whistle + Stututu Flutter
+    // Web Audio API Nodes
     let audioCtx = null;
     let oscDiesel = null;
     let oscSub = null;
     let clatterLfo = null;
     let clatterGain = null;
     let dieselFilter = null;
+    let engineBaseGain = null;
     let turboOsc = null;
     let turboGain = null;
     let masterGain = null;
@@ -302,7 +314,6 @@
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         audioCtx = new AudioContext();
 
-        // Heavy low-RPM 4-cyl diesel rumble + injector clatter modulation
         oscDiesel = audioCtx.createOscillator();
         oscSub = audioCtx.createOscillator();
         oscDiesel.type = 'sawtooth';
@@ -312,20 +323,19 @@
 
         clatterLfo = audioCtx.createOscillator();
         clatterLfo.type = 'sawtooth';
-        clatterLfo.frequency.value = 14.5; // Characteristic diesel knock cadence
+        clatterLfo.frequency.value = 14.5;
 
         clatterGain = audioCtx.createGain();
-        clatterGain.gain.value = 0.04;
+        clatterGain.gain.value = 0.035;
 
-        const engineBaseGain = audioCtx.createGain();
-        engineBaseGain.gain.value = 0.075;
+        engineBaseGain = audioCtx.createGain();
+        engineBaseGain.gain.value = 0.08;
 
         dieselFilter = audioCtx.createBiquadFilter();
         dieselFilter.type = 'lowpass';
         dieselFilter.frequency.value = 185;
-        dieselFilter.Q.value = 3.8;
+        dieselFilter.Q.value = 4.0;
 
-        // Turbocharger turbine spool whistle
         turboOsc = audioCtx.createOscillator();
         turboOsc.type = 'sine';
         turboOsc.frequency.value = 1400;
@@ -334,7 +344,7 @@
         turboGain.gain.value = 0.004;
 
         masterGain = audioCtx.createGain();
-        masterGain.gain.value = isMuted ? 0.0 : 0.9;
+        masterGain.gain.value = isMuted ? 0.0 : 0.92;
 
         clatterLfo.connect(clatterGain);
         clatterGain.connect(engineBaseGain.gain);
@@ -349,7 +359,6 @@
 
         masterGain.connect(audioCtx.destination);
 
-        // Air rush noise buffer for realistic turbo flutter texture
         const bufferSize = audioCtx.sampleRate * 0.6;
         noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
         const data = noiseBuffer.getChannelData(0);
@@ -363,23 +372,46 @@
         turboOsc.start();
     }
 
-    // Authentic Turbo Compressor Surge ("STU-TU-TU-TU") on throttle lift-off
+    // Single sharp exhaust pop on each hard-cut limiter bounce
+    function triggerLimiterBang() {
+        if (isMuted || !audioCtx || !noiseBuffer) return;
+        const now = audioCtx.currentTime;
+
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = noiseBuffer;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(420 + Math.random() * 250, now);
+        filter.Q.value = 1.6;
+
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.24, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(masterGain);
+
+        noise.start(now);
+        noise.stop(now + 0.07);
+    }
+
+    // Turbo Compressor Surge ("STU-TU-TU-TU") when releasing throttle
     function triggerTurboStututu() {
         if (isMuted || !audioCtx || !noiseBuffer) return;
         const now = audioCtx.currentTime;
-        // 5 rapid decreasing-pitch compressor wheel chop pulses
         const pulses = [
-            { t: 0.03, dur: 0.085, freq: 3100, amp: 0.16 },
-            { t: 0.13, dur: 0.085, freq: 2750, amp: 0.14 },
-            { t: 0.23, dur: 0.090, freq: 2400, amp: 0.11 },
+            { t: 0.03, dur: 0.085, freq: 3150, amp: 0.17 },
+            { t: 0.13, dur: 0.085, freq: 2780, amp: 0.14 },
+            { t: 0.23, dur: 0.090, freq: 2420, amp: 0.11 },
             { t: 0.34, dur: 0.095, freq: 2050, amp: 0.08 },
             { t: 0.46, dur: 0.105, freq: 1750, amp: 0.05 }
         ];
 
         pulses.forEach((p, index) => {
             const st = now + p.t;
-
-            // High-pitched compressor blade chop
             const chopOsc = audioCtx.createOscillator();
             chopOsc.type = 'triangle';
             chopOsc.frequency.setValueAtTime(p.freq, st);
@@ -390,7 +422,6 @@
             chopGain.gain.exponentialRampToValueAtTime(p.amp, st + 0.015);
             chopGain.gain.exponentialRampToValueAtTime(0.001, st + p.dur);
 
-            // Air intake whoosh layer
             const airNoise = audioCtx.createBufferSource();
             airNoise.buffer = noiseBuffer;
 
@@ -406,7 +437,6 @@
 
             chopOsc.connect(chopGain);
             chopGain.connect(masterGain);
-
             airNoise.connect(airFilter);
             airFilter.connect(airGain);
             airGain.connect(masterGain);
@@ -416,44 +446,46 @@
             airNoise.start(st);
             airNoise.stop(st + p.dur + 0.01);
 
-            // Sync visual flutter flash
             setTimeout(() => {
                 rpmWidget.classList.add('flutter-flash');
                 rpmState.textContent = 'TURBO FLUTTER // STU-TU-TU!';
                 setTimeout(() => {
                     rpmWidget.classList.remove('flutter-flash');
                     if (index === pulses.length - 1 && !isRevving) {
-                        rpmState.textContent = 'DIESEL TURBO IDLE // 0.2 BAR';
+                        rpmState.textContent = 'DIESEL IDLE // 0.2 BAR';
                     }
                 }, 70);
             }, p.t * 1000);
         });
     }
 
-    function updateDieselSound(rpm, boost) {
+    function updateDieselSound(rpm, boost, hittingLimiter) {
         if (!audioCtx || !masterGain) return;
         const now = audioCtx.currentTime;
         if (isMuted) {
-            masterGain.gain.setTargetAtTime(0.0, now, 0.05);
+            masterGain.gain.setTargetAtTime(0.0, now, 0.04);
             return;
         }
-        masterGain.gain.setTargetAtTime(0.92, now, 0.05);
+        masterGain.gain.setTargetAtTime(0.92, now, 0.04);
 
-        // Diesel low-end growl (850 to 4,800 RPM)
         const norm = Math.min(1, Math.max(0, (rpm - 800) / 4000));
-        const baseFreq = 26 + norm * 78;
-        oscDiesel.frequency.setTargetAtTime(baseFreq, now, 0.04);
-        oscSub.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.04);
-        dieselFilter.frequency.setTargetAtTime(175 + norm * 620, now, 0.05);
+        const baseFreq = 26 + norm * 84;
+        oscDiesel.frequency.setTargetAtTime(baseFreq, now, 0.025);
+        oscSub.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.025);
+        dieselFilter.frequency.setTargetAtTime(175 + norm * 680, now, 0.03);
+        clatterLfo.frequency.setTargetAtTime(14 + norm * 44, now, 0.03);
 
-        // Diesel knock cadence speeds up with RPM
-        clatterLfo.frequency.setTargetAtTime(14 + norm * 42, now, 0.04);
+        // Hard-cut fuel-cut stutter when pinned against the 4,800 RPM limiter
+        if (hittingLimiter) {
+            engineBaseGain.gain.setTargetAtTime(limiterPhase ? 0.14 : 0.012, now, 0.01);
+        } else {
+            engineBaseGain.gain.setTargetAtTime(0.08, now, 0.03);
+        }
 
-        // Turbo spool whistle pitch & volume scale with boost pressure
-        const whistleFreq = 1350 + (boost / 2.6) * 2900;
-        const whistleVol = isRevving ? (0.012 + (boost / 2.6) * 0.065) : 0.003;
-        turboOsc.frequency.setTargetAtTime(whistleFreq, now, 0.05);
-        turboGain.gain.setTargetAtTime(whistleVol, now, 0.06);
+        const whistleFreq = 1350 + (boost / 2.6) * 3000;
+        const whistleVol = isRevving ? (0.014 + (boost / 2.6) * 0.068) : 0.003;
+        turboOsc.frequency.setTargetAtTime(whistleFreq, now, 0.04);
+        turboGain.gain.setTargetAtTime(whistleVol, now, 0.05);
     }
 
     ['pointerdown', 'keydown'].forEach(evt => {
@@ -489,25 +521,41 @@
         });
     }
 
+    // Fast 45ms loop so hard-cut limiter bounces crisply like a real ECU rev limiter
     setInterval(() => {
-        const targetRpm = isRevving
-            ? 4550 + (Math.random() * 260 - 100)
-            : 850 + (Math.random() * 55 - 25);
-        const targetBoost = isRevving ? 2.5 : 0.2;
+        let hittingLimiter = false;
+        if (isRevving) {
+            if (currentRpm < 4580) {
+                // Fast climb up to redline
+                currentRpm += (4850 - currentRpm) * 0.36;
+            } else {
+                // Hard-cut bounce between 4,620 and 4,800 RPM!
+                hittingLimiter = true;
+                limiterPhase = !limiterPhase;
+                currentRpm = limiterPhase ? 4800 : 4610;
+                rpmWidget.classList.toggle('limiter-hit', limiterPhase);
+                rpmState.textContent = 'ECU REV LIMITER // 4,800 CUT!';
+                if (limiterPhase) triggerLimiterBang();
+            }
+        } else {
+            rpmWidget.classList.remove('limiter-hit');
+            const idleTarget = 850 + (Math.random() * 50 - 25);
+            currentRpm += (idleTarget - currentRpm) * 0.24;
+        }
 
-        currentRpm += (targetRpm - currentRpm) * 0.26;
-        currentBoost += (targetBoost - currentBoost) * 0.22;
-
+        const targetBoost = isRevving ? 2.6 : 0.2;
+        currentBoost += (targetBoost - currentBoost) * 0.25;
         if (currentBoost > 1.5) spoolCharged = true;
+
         renderGauges(currentRpm, currentBoost);
-        updateDieselSound(currentRpm, currentBoost);
-    }, 60);
+        updateDieselSound(currentRpm, currentBoost, hittingLimiter);
+    }, 45);
 
     function startRev() {
         if (!isMuted) initDieselAudio();
         isRevving = true;
         rpmWidget.classList.add('revving');
-        rpmState.textContent = 'TURBO SPOOLING // FULL BOOST';
+        rpmState.textContent = 'FULL THROTTLE // SPOOLING...';
     }
 
     function stopRev() {
@@ -516,8 +564,8 @@
             spoolCharged = false;
         }
         isRevving = false;
-        rpmWidget.classList.remove('revving');
-        rpmState.textContent = 'DIESEL TURBO IDLE // 0.2 BAR';
+        rpmWidget.classList.remove('revving', 'limiter-hit');
+        rpmState.textContent = 'DIESEL IDLE // 0.2 BAR';
     }
 
     ctaRev.addEventListener('mouseenter', startRev);
@@ -528,7 +576,8 @@
         e.stopPropagation();
         if (!isMuted) initDieselAudio();
         startRev();
-        setTimeout(stopRev, 1350);
+        // Hold against the hard limiter for ~1.6s, then lift off for stututu!
+        setTimeout(stopRev, 1650);
     });
 </script>
 </body>
