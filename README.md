@@ -1,6 +1,8 @@
 # BENGKELACONG — Sistem Informasi Manajemen & Booking Servis Bengkel
 
-Aplikasi web manajemen operasional bengkel kendaraan (motor & mobil) berbasis **PHP 8.2**, **MySQL**, dan **Docker** dengan antarmuka bertema *Neo-Brutalist Motorsport*. Sistem ini dirancang untuk mendigitalisasi proses reservasi jadwal servis pelanggan, pelacakan status pengerjaan secara *real-time*, serta pengelolaan antrean bengkel oleh administrator.
+Aplikasi web manajemen operasional bengkel kendaraan (motor & mobil) berbasis **PHP 8.2**, **MySQL**, dan **Docker** dengan antarmuka bertema *Neo-Brutalist Motorsport*. Sistem ini dirancang untuk mendigitalisasi proses reservasi jadwal servis pelanggan secara daring, pelacakan status pengerjaan secara *real-time*, serta pengelolaan antrean bengkel oleh administrator.
+
+---
 
 ## Fitur Utama
 
@@ -14,6 +16,8 @@ Aplikasi web manajemen operasional bengkel kendaraan (motor & mobil) berbasis **
 - **Otentikasi Admin (`admin_login.php`)**: Halaman masuk terproteksi berbasis *PHP Session* dan *Prepared Statement* untuk mencegah akses tidak sah.
 - **Control Room / Dashboard Admin (`admin_dashboard.php`)**: Pusat kendali pengelola bengkel untuk memantau daftar pesanan masuk, memperbarui status pengerjaan menjadi `Selesai` (yang otomatis mencatatkan transaksi ke riwayat pengerjaan), serta menghapus data antrean yang telah rampung.
 
+---
+
 ## Teknologi yang Digunakan
 - **Backend**: PHP 8.2 (Apache Web Server)
 - **Database**: MySQL
@@ -22,22 +26,22 @@ Aplikasi web manajemen operasional bengkel kendaraan (motor & mobil) berbasis **
 
 ---
 
-## Panduan Lengkap Menjalankan Proyek (Step-by-Step)
+## Panduan Lengkap Menjalankan Proyek (Dari Awal Sampai Selesai)
 
-### A. Prasyarat Sistem (*Prerequisites*)
-Sebelum menjalankan aplikasi, pastikan perangkat lunak berikut sudah terpasang pada komputer Anda:
-1. **Git**: Digunakan untuk mengunduh (*clone*) kode sumber dari repositori GitHub.
-2. **Docker & Docker Compose**:
-   - **Pengguna macOS**: Menggunakan **Colima** dan **Docker CLI** sebagai *container runtime* ringan pengganti Docker Desktop.
-   - **Pengguna Windows / Linux / macOS (GUI)**: Menggunakan **Docker Desktop**.
-3. **Browser Modern**: Safari, Google Chrome, Firefox, atau Microsoft Edge.
+Panduan ini disusun langkah demi langkah untuk menjalankan aplikasi **BENGKELACONG** di komputer lokal menggunakan lingkungan kontainerisasi **Docker** dan **MySQL** (baik di macOS maupun Windows/Linux).
 
----
+### Tahap 1: Persiapan Perangkat Lunak (Prasyarat)
+Sebelum memulai, pastikan komputer Anda sudah memiliki:
+1. **Git** — Untuk mengunduh (*clone*) kode sumber dari GitHub.
+2. **Docker Engine & Docker Compose**:
+   - **Pengguna macOS**: Menggunakan **Colima** + **Docker CLI** (alternatif ringan pengganti Docker Desktop).
+   - **Pengguna Windows / macOS (GUI)**: Menggunakan aplikasi **Docker Desktop**.
+3. **Web Browser** — Safari, Google Chrome, Mozilla Firefox, atau Microsoft Edge.
 
-### B. Langkah-Langkah Instalasi & Eksekusi
-
-#### 1. Mengunduh Repositori (*Clone*)
-Buka aplikasi **Terminal** (macOS/Linux) atau **Command Prompt / PowerShell** (Windows), lalu jalankan perintah berikut untuk menyalin seluruh kode proyek ke komputer lokal dan masuk ke direktori proyek:
-```bash
-git clone [https://github.com/bedulsky/bengkelweb.git](https://github.com/bedulsky/bengkelweb.git)
-cd bengkelweb
+### Tahap 2: Membuka Terminal & Mengunduh Proyek dari GitHub
+1. **Buka aplikasi Terminal**:
+   - **macOS**: Tekan `Cmd + Space`, ketik `Terminal`, lalu tekan `Enter`.
+   - **Windows**: Tekan tombol `Windows`, ketik `PowerShell` atau `Command Prompt`, lalu tekan `Enter`.
+2. **Arahkan ke folder tempat menyimpan proyek** (misalnya folder `Documents` atau `Desktop`):
+   ```bash
+   cd ~/Documents
