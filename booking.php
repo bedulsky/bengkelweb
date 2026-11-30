@@ -1,4 +1,5 @@
 <?php
+$selected_layanan = isset($_GET['id_layanan']) ? (int)$_GET['id_layanan'] : 0;
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
 session_start();
@@ -94,7 +95,7 @@ if (!$layanan_result) {
                         <option value="">-- PILIH JENIS PERAWATAN --</option>
                         <?php if ($layanan_result && mysqli_num_rows($layanan_result) > 0): ?>
                             <?php while($row = mysqli_fetch_assoc($layanan_result)): ?>
-                                <option value="<?php echo $row['id_layanan']; ?>">
+                                <option value="<?php echo $row['id_layanan']; ?>" <?php if ($selected_layanan === (int)$row['id_layanan']) echo 'selected'; ?>>
                                     <?php echo htmlspecialchars($row['nama_layanan']); ?> — Rp <?php echo number_format($row['harga'], 0, ',', '.'); ?>
                                 </option>
                             <?php endwhile; ?>
