@@ -70,7 +70,7 @@ if ($result_transaksi) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Control Room — BENGKELACONG</title>
-    <link rel="icon" type="image/png" href="favicon.png?v=4"><link rel="icon" type="image/svg+xml" href="favicon.svg?v=4"><link rel="apple-touch-icon" href="favicon.png?v=4">
+    <link rel="icon" type="image/png" sizes="128x128" href="favicon-ti.png?v=6">
     <link rel="stylesheet" href="assets/css/titanium.css?v=3">
     <style>
         .dash-layout {
