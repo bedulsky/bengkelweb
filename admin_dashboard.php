@@ -584,7 +584,47 @@ if ($q_riw) {
                         $plat_p   = $row['plat_nomor'] ?? '-';
                         $lay_p    = $row['nama_layanan'] ?? 'Servis Umum';
                         $biaya_p  = (float) ($row['total_biaya'] ?? $row['harga'] ?? 0);
-                        $wa_msg   = urlencode("Halo Kak {$nama_p}, update dari BENGKELACONG untuk unit {$kend_p} ({$plat_p}) — Layanan: {$lay_p}. Status pengerjaan saat ini: *" . strtoupper($st_raw) . "*. Terima kasih!");
+                        $biaya_fmt = number_format($biaya_p, 0, ',', '.');
+                        $tgl_p     = $row['tanggal_booking'] ?? '-';
+                        $wo_code   = 'WO-' . str_pad($row['id_transaksi'], 4, '0', STR_PAD_LEFT);
+                        if ($st_low === 'selesai') {
+                            $wa_body = "🏁 *BENGKELACONG // TI-GARAGE DISPATCH* 🏁\n"
+                                     . "━━━━━━━━━━━━━━━━━━━━\n"
+                                     . "✅ *UNIT READY FOR ROLLOUT*\n"
+                                     . "Kode Work-Order: *#{$wo_code}*\n\n"
+                                     . "Halo Kak *{$nama_p}*, kalibrasi & pengerjaan unit kesayangan Anda telah *SELESAI* dan lulus inspeksi _Quality Control_ mekanik kami.\n\n"
+                                     . "📋 *TELEMETRY & E-RECEIPT:*\n"
+                                     . "• *Unit:* {$kend_p} (*{$plat_p}*)\n"
+                                     . "• *Layanan:* {$lay_p}\n"
+                                     . "• *Garansi:* 30 Hari Pit-Care\n"
+                                     . "━━━━━━━━━━━━━━━━━━━━\n"
+                                     . "💳 *TOTAL TAGIHAN: Rp {$biaya_fmt}*\n"
+                                     . "━━━━━━━━━━━━━━━━━━━━\n\n"
+                                     . "Unit sudah siap meluncur dengan performa maksimal! Silakan datang ke bengkel untuk pengambilan unit & penyelesaian administrasi. Terima kasih telah mempercayakan performa mesin Anda kepada *BENGKELACONG*! ⚡";
+                        } elseif ($st_low === 'dikerjakan' || $st_low === 'proses') {
+                            $wa_body = "⚙️ *BENGKELACONG // LIVE PIT TELEMETRY* ⚙️\n"
+                                     . "━━━━━━━━━━━━━━━━━━━━\n"
+                                     . "🔥 *UNIT IN PIT BAY (ON PROGRESS)*\n"
+                                     . "Kode Work-Order: *#{$wo_code}*\n\n"
+                                     . "Halo Kak *{$nama_p}*, unit Anda saat ini sudah naik ke Pit Bay dan *SEDANG DITANGANI* langsung oleh teknisi spesialis kami:\n\n"
+                                     . "• *Unit:* {$kend_p} (*{$plat_p}*)\n"
+                                     . "• *Paket Servis:* {$lay_p}\n"
+                                     . "• *Estimasi Biaya:* Rp {$biaya_fmt}\n"
+                                     . "• *Status:* *SEDANG DIKERJAKAN*\n\n"
+                                     . "Pantau progres unit Anda secara _real-time_ kapan saja lewat menu *Lacak Unit* di website kami. Kami akan kabari segera setelah tahap _Quality Check_ selesai! 🔧";
+                        } else {
+                            $wa_body = "📋 *BENGKELACONG // SLOT RESERVATION* 📋\n"
+                                     . "━━━━━━━━━━━━━━━━━━━━\n"
+                                     . "🕒 *BOOKING CONFIRMED (QUEUED)*\n"
+                                     . "Kode Work-Order: *#{$wo_code}*\n\n"
+                                     . "Halo Kak *{$nama_p}*, slot servis kendaraan Anda telah terkunci di jadwal Pit Bay kami:\n\n"
+                                     . "• *Unit:* {$kend_p} (*{$plat_p}*)\n"
+                                     . "• *Paket Servis:* {$lay_p}\n"
+                                     . "• *Jadwal Slot:* {$tgl_p}\n"
+                                     . "• *Estimasi Biaya:* Rp {$biaya_fmt}\n\n"
+                                     . "Mohon hadir tepat waktu sesuai jadwal agar unit langsung masuk Pit Bay tanpa antre lama. Sampai jumpa di garasi! 🚀";
+                        }
+                        $wa_msg   = rawurlencode($wa_body);
                     ?>
                     <tr class="order-row" data-status="<?php echo htmlspecialchars($st_low); ?>" data-search="<?php echo htmlspecialchars(strtolower($nama_p . ' ' . $plat_p . ' ' . $kend_p . ' ' . $lay_p)); ?>">
                         <td style="font-family:var(--font-mono); color:var(--text-secondary);">#<?php echo $row['id_transaksi']; ?></td>
