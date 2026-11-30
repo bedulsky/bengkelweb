@@ -2,7 +2,7 @@
 session_start();
 include 'koneksi.php';
 
-if (!isset($_SESSION['admin'])) {
+if (!isset($_SESSION['id_user']) && !isset($_SESSION['nama']) && !isset($_SESSION['role'])) {
     header("Location: admin_login.php");
     exit;
 }
@@ -416,7 +416,7 @@ if ($q_riw) {
             <h1>GARAGE <span>CONTROL ROOM.</span></h1>
         </div>
         <div style="font-family:var(--font-mono); font-size:12px; color:var(--text-secondary);">
-            OPERATOR: <strong style="color:#fff;"><?php echo htmlspecialchars($_SESSION['admin']); ?></strong> &bull; <?php echo date('d M Y'); ?>
+            OPERATOR: <strong style="color:#fff;"><?php echo htmlspecialchars(($_SESSION['id_user'] ?? $_SESSION['nama'] ?? $_SESSION['role'] ?? 'Admin')); ?></strong> &bull; <?php echo date('d M Y'); ?>
         </div>
     </div>
 
