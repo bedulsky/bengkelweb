@@ -26,6 +26,8 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
             margin-bottom: 10px;
             font-family: var(--font-mono);
         }
@@ -35,6 +37,7 @@
             letter-spacing: 0.08em;
             display: flex;
             align-items: center;
+            flex-wrap: wrap;
             gap: 8px;
         }
         .shift-led {
@@ -107,6 +110,22 @@
             border-color: var(--accent-orange);
             color: #fff;
         }
+        .mute-btn {
+            background: rgba(16, 185, 129, 0.14);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            color: #34D399;
+            font-family: var(--font-mono);
+            font-size: 10.5px;
+            padding: 3px 9px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .mute-btn.muted {
+            background: rgba(255, 255, 255, 0.04);
+            border-color: var(--border-hairline);
+            color: var(--text-muted);
+        }
     </style>
 </head>
 <body>
@@ -143,13 +162,14 @@
                     <a href="check-status.php" class="btn-titanium-ghost">Cek Status Plat Nomor</a>
                 </div>
 
-                <!-- Interactive Digital Tachometer & RPM Gauge -->
+                <!-- Interactive Digital Tachometer & RPM Gauge + Zero-Lag Engine Synth -->
                 <div class="rpm-widget" id="rpm-widget">
                     <div class="rpm-top">
                         <div class="rpm-title">
                             <span class="shift-led"></span>
                             <span id="rpm-state">ECU ENGINE IDLE // READY</span>
                             <button type="button" class="rev-trigger-btn" id="btn-throttle">REV TEST ⚡</button>
+                            <button type="button" class="mute-btn" id="btn-mute" title="Toggle Engine Sound">🔊 SFX: ON</button>
                         </div>
                         <div class="rpm-readout"><span id="rpm-num">1,150</span> <small style="font-size:11px; color:var(--text-secondary);">RPM</small></div>
                     </div>
@@ -225,13 +245,14 @@
     const navMenu = document.getElementById('nav-menu');
     mobileMenu.addEventListener('click', () => { navMenu.classList.toggle('active'); });
 
-    // Interactive RPM Tachometer Engine
+    // Interactive RPM Tachometer + Zero-Lag Web Audio Engine Exhaust Synth
     const barsContainer = document.getElementById('rpm-bars');
     const rpmNum = document.getElementById('rpm-num');
     const rpmState = document.getElementById('rpm-state');
     const rpmWidget = document.getElementById('rpm-widget');
     const ctaRev = document.getElementById('cta-rev');
     const btnThrottle = document.getElementById('btn-throttle');
+    const btnMute = document.getElementById('btn-mute');
     const totalBars = 24;
 
     for (let i = 0; i < totalBars; i++) {
@@ -243,6 +264,74 @@
 
     let currentRpm = 1150;
     let isRevving = false;
+    let isMuted = false;
+
+    // Web Audio API Engine Synth (0 KB asset, hardware-accelerated)
+    let audioCtx = null;
+    let oscPrimary = null;
+    let oscSub = null;
+    let exhaustFilter = null;
+    let masterGain = null;
+
+    function initEngineAudio() {
+        if (audioCtx) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            return;
+        }
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+
+        oscPrimary = audioCtx.createOscillator();
+        oscSub = audioCtx.createOscillator();
+        exhaustFilter = audioCtx.createBiquadFilter();
+        masterGain = audioCtx.createGain();
+
+        oscPrimary.type = 'sawtooth';
+        oscSub.type = 'triangle';
+        oscPrimary.frequency.value = 38;
+        oscSub.frequency.value = 19;
+
+        exhaustFilter.type = 'lowpass';
+        exhaustFilter.frequency.value = 160;
+        exhaustFilter.Q.value = 4.5;
+
+        masterGain.gain.value = 0.0;
+
+        oscPrimary.connect(exhaustFilter);
+        oscSub.connect(exhaustFilter);
+        exhaustFilter.connect(masterGain);
+        masterGain.connect(audioCtx.destination);
+
+        oscPrimary.start();
+        oscSub.start();
+    }
+
+    function updateEngineSound(rpm) {
+        if (!audioCtx || !masterGain) return;
+        const now = audioCtx.currentTime;
+        if (isMuted || !isRevving) {
+            masterGain.gain.setTargetAtTime(0.0, now, 0.08);
+            return;
+        }
+        // Map 1,000 - 12,000 RPM to realistic 4-cylinder exhaust firing frequency
+        const baseFreq = 32 + (rpm / 12000) * 165;
+        oscPrimary.frequency.setTargetAtTime(baseFreq, now, 0.04);
+        oscSub.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.04);
+        exhaustFilter.frequency.setTargetAtTime(180 + (rpm / 12000) * 950, now, 0.05);
+        masterGain.gain.setTargetAtTime(0.09, now, 0.05);
+    }
+
+    btnMute.addEventListener('click', () => {
+        isMuted = !isMuted;
+        if (isMuted) {
+            btnMute.textContent = '🔇 MUTED';
+            btnMute.classList.add('muted');
+        } else {
+            btnMute.textContent = '🔊 SFX: ON';
+            btnMute.classList.remove('muted');
+            initEngineAudio();
+        }
+    });
 
     function renderRpm(val) {
         rpmNum.textContent = Math.round(val).toLocaleString('en-US');
@@ -263,9 +352,11 @@
             : 1120 + (Math.random() * 140 - 70);
         currentRpm += (target - currentRpm) * 0.32;
         renderRpm(currentRpm);
+        updateEngineSound(currentRpm);
     }, 65);
 
     function startRev() {
+        if (!isMuted) initEngineAudio();
         isRevving = true;
         rpmWidget.classList.add('revving');
         rpmState.textContent = 'DYNO THROTTLE // PEAK POWER';
@@ -281,6 +372,7 @@
     btnThrottle.addEventListener('mouseenter', startRev);
     btnThrottle.addEventListener('mouseleave', stopRev);
     btnThrottle.addEventListener('click', () => {
+        if (!isMuted) initEngineAudio();
         startRev();
         setTimeout(stopRev, 1600);
     });
