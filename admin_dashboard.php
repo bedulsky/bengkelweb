@@ -404,7 +404,6 @@ if ($q_riw) {
         <span class="ti-logo-sub">CONTROL ROOM</span>
     </a>
     <nav class="ti-nav">
-        <a href="index.php">Lihat Website &nearr;</a>
         <a href="logout.php" class="nav-cta" style="background:rgba(239,68,68,0.18); border:1px solid rgba(239,68,68,0.4); color:#FCA5A5;">Logout &rarr;</a>
     </nav>
 </header>
