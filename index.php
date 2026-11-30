@@ -20,15 +20,15 @@
         }
         .rpm-widget.revving {
             border-color: var(--accent-orange);
-            box-shadow: 0 0 28px rgba(255, 85, 0, 0.28);
+            box-shadow: 0 0 28px rgba(255, 85, 0, 0.3);
         }
         .rpm-widget.limiter-hit {
             border-color: #FF2A00;
-            box-shadow: 0 0 38px rgba(255, 42, 0, 0.55);
+            box-shadow: 0 0 38px rgba(255, 42, 0, 0.6);
         }
-        .rpm-widget.flutter-flash {
+        .rpm-widget.backfire-flash {
             border-color: #38BDF8;
-            box-shadow: 0 0 32px rgba(56, 189, 248, 0.42);
+            box-shadow: 0 0 34px rgba(56, 189, 248, 0.48);
         }
         .rpm-top {
             display: flex;
@@ -65,7 +65,7 @@
             box-shadow: 0 0 18px #FF1E00, 0 0 28px #FFFFFF;
             transform: scale(1.35);
         }
-        .rpm-widget.flutter-flash .shift-led {
+        .rpm-widget.backfire-flash .shift-led {
             background: #38BDF8;
             box-shadow: 0 0 16px #38BDF8, 0 0 24px #FFFFFF;
         }
@@ -181,24 +181,22 @@
                     <a href="check-status.php" class="btn-titanium-ghost">Cek Status Plat Nomor</a>
                 </div>
 
-                <!-- Interactive Diesel Hard-Cut Rev Limiter + Turbo Stututu Synth -->
+                <!-- Inline-4 Superbike 16,000 RPM Screamer + Titanium Exhaust Backfire -->
                 <div class="rpm-widget" id="rpm-widget">
                     <div class="rpm-top">
                         <div class="rpm-title">
                             <span class="shift-led"></span>
-                            <span id="rpm-state">DIESEL IDLE // 0.2 BAR</span>
-                            <button type="button" class="rev-trigger-btn" id="btn-throttle">GAS MENTOK LIMITER ⚡</button>
+                            <span id="rpm-state">INLINE-4 IDLE // TITANIUM EXHAUST</span>
+                            <button type="button" class="rev-trigger-btn" id="btn-throttle">16K SCREAMER + BACKFIRE ⚡</button>
                             <button type="button" class="mute-btn" id="btn-mute" title="Mute / Unmute Engine">🔊 AUDIO: ON</button>
                         </div>
                         <div class="rpm-readout">
-                            <span id="rpm-num">850</span> <small style="font-size:11px; color:var(--text-secondary);">RPM</small>
-                            <span style="color:var(--border-specular); margin:0 4px;">|</span>
-                            <span id="boost-num" style="color:var(--accent-amber);">0.2</span> <small style="font-size:11px; color:var(--text-secondary);">BAR</small>
+                            <span id="rpm-num">1,650</span> <small style="font-size:11px; color:var(--text-secondary);">RPM</small>
                         </div>
                     </div>
                     <div class="rpm-bars" id="rpm-bars"></div>
                     <div class="rpm-scale">
-                        <span>0</span><span>1K</span><span>2K</span><span>3K</span><span>4K</span><span style="color:#FF3B00; font-weight:700;">4.8K HARD LIMITER</span>
+                        <span>0</span><span>4K</span><span>8K</span><span>12K</span><span>14K</span><span style="color:#FF3B00; font-weight:700;">16K REDLINE CUT</span>
                     </div>
                 </div>
             </div>
@@ -268,10 +266,9 @@
     const navMenu = document.getElementById('nav-menu');
     mobileMenu.addEventListener('click', () => { navMenu.classList.toggle('active'); });
 
-    // Hard-Cut Rev Limiter (4,800 RPM Mentok) + Diesel Turbo + Stututu Synth
+    // Inline-4 Superbike (16,000 RPM) Harmonic Engine + Titanium Exhaust Waveshaper + Backfire Synth
     const barsContainer = document.getElementById('rpm-bars');
     const rpmNum = document.getElementById('rpm-num');
-    const boostNum = document.getElementById('boost-num');
     const rpmState = document.getElementById('rpm-state');
     const rpmWidget = document.getElementById('rpm-widget');
     const ctaRev = document.getElementById('cta-rev');
@@ -286,27 +283,37 @@
     }
     const segments = document.querySelectorAll('.rpm-seg');
 
-    let currentRpm = 850;
-    let currentBoost = 0.2;
+    let currentRpm = 1650;
     let isRevving = false;
     let isMuted = false;
-    let spoolCharged = false;
+    let highRpmReached = false;
     let limiterPhase = false;
 
-    // Web Audio API Nodes
+    // Web Audio API Multi-Harmonic Inline-4 Engine
     let audioCtx = null;
-    let oscDiesel = null;
-    let oscSub = null;
-    let clatterLfo = null;
-    let clatterGain = null;
-    let dieselFilter = null;
-    let engineBaseGain = null;
-    let turboOsc = null;
-    let turboGain = null;
+    let oscCrank = null;
+    let oscFiring = null;
+    let oscHarmonic = null;
+    let camLfo = null;
+    let camGain = null;
+    let exhaustShaper = null;
+    let pipeFilter = null;
+    let engineGain = null;
     let masterGain = null;
     let noiseBuffer = null;
 
-    function initDieselAudio() {
+    function makeExhaustDistortionCurve(amount) {
+        const nSamples = 44100;
+        const curve = new Float32Array(nSamples);
+        const deg = Math.PI / 180;
+        for (let i = 0; i < nSamples; ++i) {
+            const x = (i * 2) / nSamples - 1;
+            curve[i] = ((3 + amount) * x * 20 * deg) / (Math.PI + amount * Math.abs(x));
+        }
+        return curve;
+    }
+
+    function initInline4Audio() {
         if (audioCtx) {
             if (audioCtx.state === 'suspended') audioCtx.resume();
             return;
@@ -314,152 +321,131 @@
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         audioCtx = new AudioContext();
 
-        oscDiesel = audioCtx.createOscillator();
-        oscSub = audioCtx.createOscillator();
-        oscDiesel.type = 'sawtooth';
-        oscSub.type = 'square';
-        oscDiesel.frequency.value = 28;
-        oscSub.frequency.value = 14;
+        // 4-cylinder firing harmonics (crank fundamental, 2x firing order, 4x exhaust header scream)
+        oscCrank = audioCtx.createOscillator();
+        oscFiring = audioCtx.createOscillator();
+        oscHarmonic = audioCtx.createOscillator();
 
-        clatterLfo = audioCtx.createOscillator();
-        clatterLfo.type = 'sawtooth';
-        clatterLfo.frequency.value = 14.5;
+        oscCrank.type = 'sawtooth';
+        oscFiring.type = 'sawtooth';
+        oscHarmonic.type = 'triangle';
 
-        clatterGain = audioCtx.createGain();
-        clatterGain.gain.value = 0.035;
+        oscCrank.frequency.value = 55;
+        oscFiring.frequency.value = 110;
+        oscHarmonic.frequency.value = 220;
 
-        engineBaseGain = audioCtx.createGain();
-        engineBaseGain.gain.value = 0.08;
+        // Racing camshaft lope at idle
+        camLfo = audioCtx.createOscillator();
+        camLfo.type = 'sine';
+        camLfo.frequency.value = 11.5;
 
-        dieselFilter = audioCtx.createBiquadFilter();
-        dieselFilter.type = 'lowpass';
-        dieselFilter.frequency.value = 185;
-        dieselFilter.Q.value = 4.0;
+        camGain = audioCtx.createGain();
+        camGain.gain.value = 0.025;
 
-        turboOsc = audioCtx.createOscillator();
-        turboOsc.type = 'sine';
-        turboOsc.frequency.value = 1400;
+        const g1 = audioCtx.createGain();
+        const g2 = audioCtx.createGain();
+        const g3 = audioCtx.createGain();
+        g1.gain.value = 0.45;
+        g2.gain.value = 0.65;
+        g3.gain.value = 0.30;
 
-        turboGain = audioCtx.createGain();
-        turboGain.gain.value = 0.004;
+        // Titanium slip-on muffler resonance & rasp
+        exhaustShaper = audioCtx.createWaveShaper();
+        exhaustShaper.curve = makeExhaustDistortionCurve(45);
+        exhaustShaper.oversample = '4x';
+
+        pipeFilter = audioCtx.createBiquadFilter();
+        pipeFilter.type = 'bandpass';
+        pipeFilter.frequency.value = 320;
+        pipeFilter.Q.value = 1.1;
+
+        engineGain = audioCtx.createGain();
+        engineGain.gain.value = 0.075;
 
         masterGain = audioCtx.createGain();
-        masterGain.gain.value = isMuted ? 0.0 : 0.92;
+        masterGain.gain.value = isMuted ? 0.0 : 0.9;
 
-        clatterLfo.connect(clatterGain);
-        clatterGain.connect(engineBaseGain.gain);
+        camLfo.connect(camGain);
+        camGain.connect(engineGain.gain);
 
-        oscDiesel.connect(dieselFilter);
-        oscSub.connect(dieselFilter);
-        dieselFilter.connect(engineBaseGain);
-        engineBaseGain.connect(masterGain);
+        oscCrank.connect(g1);
+        oscFiring.connect(g2);
+        oscHarmonic.connect(g3);
 
-        turboOsc.connect(turboGain);
-        turboGain.connect(masterGain);
+        g1.connect(exhaustShaper);
+        g2.connect(exhaustShaper);
+        g3.connect(exhaustShaper);
 
+        exhaustShaper.connect(pipeFilter);
+        pipeFilter.connect(engineGain);
+        engineGain.connect(masterGain);
         masterGain.connect(audioCtx.destination);
 
-        const bufferSize = audioCtx.sampleRate * 0.6;
+        const bufferSize = audioCtx.sampleRate * 0.5;
         noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
         const data = noiseBuffer.getChannelData(0);
         for (let i = 0; i < bufferSize; i++) {
             data[i] = Math.random() * 2 - 1;
         }
 
-        oscDiesel.start();
-        oscSub.start();
-        clatterLfo.start();
-        turboOsc.start();
+        oscCrank.start();
+        oscFiring.start();
+        oscHarmonic.start();
+        camLfo.start();
     }
 
-    // Single sharp exhaust pop on each hard-cut limiter bounce
-    function triggerLimiterBang() {
+    // Sharp exhaust backfire pop (limiter cut & deceleration overrun)
+    function triggerExhaustPop(delaySec = 0, power = 1.0, isDecel = false) {
         if (isMuted || !audioCtx || !noiseBuffer) return;
-        const now = audioCtx.currentTime;
+        const st = audioCtx.currentTime + delaySec;
 
         const noise = audioCtx.createBufferSource();
         noise.buffer = noiseBuffer;
 
-        const filter = audioCtx.createBiquadFilter();
-        filter.type = 'bandpass';
-        filter.frequency.setValueAtTime(420 + Math.random() * 250, now);
-        filter.Q.value = 1.6;
+        const popFilter = audioCtx.createBiquadFilter();
+        popFilter.type = 'bandpass';
+        popFilter.frequency.setValueAtTime(580 + Math.random() * 380, st);
+        popFilter.Q.value = 1.3;
 
-        const gain = audioCtx.createGain();
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.exponentialRampToValueAtTime(0.24, now + 0.008);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+        const popGain = audioCtx.createGain();
+        popGain.gain.setValueAtTime(0.001, st);
+        popGain.gain.exponentialRampToValueAtTime(0.32 * power, st + 0.01);
+        popGain.gain.exponentialRampToValueAtTime(0.001, st + (isDecel ? 0.14 : 0.075));
 
-        noise.connect(filter);
-        filter.connect(gain);
-        gain.connect(masterGain);
+        const subThump = audioCtx.createOscillator();
+        subThump.type = 'triangle';
+        subThump.frequency.setValueAtTime(145, st);
+        subThump.frequency.exponentialRampToValueAtTime(38, st + 0.12);
 
-        noise.start(now);
-        noise.stop(now + 0.07);
-    }
+        const thumpGain = audioCtx.createGain();
+        thumpGain.gain.setValueAtTime(0.25 * power, st);
+        thumpGain.gain.exponentialRampToValueAtTime(0.001, st + 0.13);
 
-    // Turbo Compressor Surge ("STU-TU-TU-TU") when releasing throttle
-    function triggerTurboStututu() {
-        if (isMuted || !audioCtx || !noiseBuffer) return;
-        const now = audioCtx.currentTime;
-        const pulses = [
-            { t: 0.03, dur: 0.085, freq: 3150, amp: 0.17 },
-            { t: 0.13, dur: 0.085, freq: 2780, amp: 0.14 },
-            { t: 0.23, dur: 0.090, freq: 2420, amp: 0.11 },
-            { t: 0.34, dur: 0.095, freq: 2050, amp: 0.08 },
-            { t: 0.46, dur: 0.105, freq: 1750, amp: 0.05 }
-        ];
+        noise.connect(popFilter);
+        popFilter.connect(popGain);
+        popGain.connect(masterGain);
 
-        pulses.forEach((p, index) => {
-            const st = now + p.t;
-            const chopOsc = audioCtx.createOscillator();
-            chopOsc.type = 'triangle';
-            chopOsc.frequency.setValueAtTime(p.freq, st);
-            chopOsc.frequency.exponentialRampToValueAtTime(p.freq * 0.72, st + p.dur);
+        subThump.connect(thumpGain);
+        thumpGain.connect(masterGain);
 
-            const chopGain = audioCtx.createGain();
-            chopGain.gain.setValueAtTime(0.001, st);
-            chopGain.gain.exponentialRampToValueAtTime(p.amp, st + 0.015);
-            chopGain.gain.exponentialRampToValueAtTime(0.001, st + p.dur);
+        noise.start(st);
+        noise.stop(st + 0.16);
+        subThump.start(st);
+        subThump.stop(st + 0.14);
 
-            const airNoise = audioCtx.createBufferSource();
-            airNoise.buffer = noiseBuffer;
-
-            const airFilter = audioCtx.createBiquadFilter();
-            airFilter.type = 'bandpass';
-            airFilter.frequency.setValueAtTime(p.freq * 0.9, st);
-            airFilter.Q.value = 3.2;
-
-            const airGain = audioCtx.createGain();
-            airGain.gain.setValueAtTime(0.001, st);
-            airGain.gain.exponentialRampToValueAtTime(p.amp * 0.85, st + 0.015);
-            airGain.gain.exponentialRampToValueAtTime(0.001, st + p.dur);
-
-            chopOsc.connect(chopGain);
-            chopGain.connect(masterGain);
-            airNoise.connect(airFilter);
-            airFilter.connect(airGain);
-            airGain.connect(masterGain);
-
-            chopOsc.start(st);
-            chopOsc.stop(st + p.dur + 0.01);
-            airNoise.start(st);
-            airNoise.stop(st + p.dur + 0.01);
-
+        if (isDecel) {
             setTimeout(() => {
-                rpmWidget.classList.add('flutter-flash');
-                rpmState.textContent = 'TURBO FLUTTER // STU-TU-TU!';
+                rpmWidget.classList.add('backfire-flash');
+                rpmState.textContent = 'OVERRUN BACKFIRE // POP-BANG!';
                 setTimeout(() => {
-                    rpmWidget.classList.remove('flutter-flash');
-                    if (index === pulses.length - 1 && !isRevving) {
-                        rpmState.textContent = 'DIESEL IDLE // 0.2 BAR';
-                    }
-                }, 70);
-            }, p.t * 1000);
-        });
+                    rpmWidget.classList.remove('backfire-flash');
+                    if (!isRevving) rpmState.textContent = 'INLINE-4 IDLE // TITANIUM EXHAUST';
+                }, 110);
+            }, delaySec * 1000);
+        }
     }
 
-    function updateDieselSound(rpm, boost, hittingLimiter) {
+    function updateInline4Sound(rpm, hittingLimiter) {
         if (!audioCtx || !masterGain) return;
         const now = audioCtx.currentTime;
         if (isMuted) {
@@ -468,29 +454,33 @@
         }
         masterGain.gain.setTargetAtTime(0.92, now, 0.04);
 
-        const norm = Math.min(1, Math.max(0, (rpm - 800) / 4000));
-        const baseFreq = 26 + norm * 84;
-        oscDiesel.frequency.setTargetAtTime(baseFreq, now, 0.025);
-        oscSub.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.025);
-        dieselFilter.frequency.setTargetAtTime(175 + norm * 680, now, 0.03);
-        clatterLfo.frequency.setTargetAtTime(14 + norm * 44, now, 0.03);
+        // True 4-cylinder firing frequency: (RPM / 60) * 2 firings per rev
+        const crankHz = Math.max(25, rpm / 60);
+        const firingHz = crankHz * 2;
+        const harmonicHz = crankHz * 4;
 
-        // Hard-cut fuel-cut stutter when pinned against the 4,800 RPM limiter
+        oscCrank.frequency.setTargetAtTime(crankHz, now, 0.02);
+        oscFiring.frequency.setTargetAtTime(firingHz, now, 0.02);
+        oscHarmonic.frequency.setTargetAtTime(harmonicHz, now, 0.02);
+
+        // Open up exhaust pipe resonance as RPM climbs toward 16,000 RPM scream
+        const norm = Math.min(1, Math.max(0, (rpm - 1500) / 14500));
+        pipeFilter.frequency.setTargetAtTime(260 + norm * 1650, now, 0.03);
+
+        // Lumpy cam lope only at idle
+        camGain.gain.setTargetAtTime(rpm < 2800 ? 0.025 : 0.002, now, 0.05);
+
+        // Hard ignition cut at 16,000 RPM limiter
         if (hittingLimiter) {
-            engineBaseGain.gain.setTargetAtTime(limiterPhase ? 0.14 : 0.012, now, 0.01);
+            engineGain.gain.setTargetAtTime(limiterPhase ? 0.13 : 0.01, now, 0.008);
         } else {
-            engineBaseGain.gain.setTargetAtTime(0.08, now, 0.03);
+            engineGain.gain.setTargetAtTime(0.075 + norm * 0.045, now, 0.025);
         }
-
-        const whistleFreq = 1350 + (boost / 2.6) * 3000;
-        const whistleVol = isRevving ? (0.014 + (boost / 2.6) * 0.068) : 0.003;
-        turboOsc.frequency.setTargetAtTime(whistleFreq, now, 0.04);
-        turboGain.gain.setTargetAtTime(whistleVol, now, 0.05);
     }
 
     ['pointerdown', 'keydown'].forEach(evt => {
         window.addEventListener(evt, () => {
-            if (!isMuted) initDieselAudio();
+            if (!isMuted) initInline4Audio();
         }, { once: true });
     });
 
@@ -503,14 +493,13 @@
         } else {
             btnMute.textContent = '🔊 AUDIO: ON';
             btnMute.classList.remove('muted');
-            initDieselAudio();
+            initInline4Audio();
         }
     });
 
-    function renderGauges(rpmVal, boostVal) {
-        rpmNum.textContent = Math.round(rpmVal).toLocaleString('en-US');
-        boostNum.textContent = boostVal.toFixed(1);
-        const activeCount = Math.min(totalBars, Math.max(1, Math.round((rpmVal / 4800) * totalBars)));
+    function renderRpm(val) {
+        rpmNum.textContent = Math.round(val).toLocaleString('en-US');
+        const activeCount = Math.min(totalBars, Math.max(1, Math.round((val / 16000) * totalBars)));
         segments.forEach((seg, idx) => {
             seg.className = 'rpm-seg';
             if (idx < activeCount) {
@@ -521,51 +510,48 @@
         });
     }
 
-    // Fast 45ms loop so hard-cut limiter bounces crisply like a real ECU rev limiter
     setInterval(() => {
         let hittingLimiter = false;
         if (isRevving) {
-            if (currentRpm < 4580) {
-                // Fast climb up to redline
-                currentRpm += (4850 - currentRpm) * 0.36;
+            if (currentRpm < 15450) {
+                currentRpm += (16200 - currentRpm) * 0.34;
             } else {
-                // Hard-cut bounce between 4,620 and 4,800 RPM!
                 hittingLimiter = true;
                 limiterPhase = !limiterPhase;
-                currentRpm = limiterPhase ? 4800 : 4610;
+                currentRpm = limiterPhase ? 16000 : 15380;
                 rpmWidget.classList.toggle('limiter-hit', limiterPhase);
-                rpmState.textContent = 'ECU REV LIMITER // 4,800 CUT!';
-                if (limiterPhase) triggerLimiterBang();
+                rpmState.textContent = '16K REDLINE // IGNITION CUT!';
+                if (limiterPhase) triggerExhaustPop(0, 0.8, false);
             }
         } else {
             rpmWidget.classList.remove('limiter-hit');
-            const idleTarget = 850 + (Math.random() * 50 - 25);
-            currentRpm += (idleTarget - currentRpm) * 0.24;
+            const idleTarget = 1650 + Math.sin(Date.now() / 85) * 90;
+            currentRpm += (idleTarget - currentRpm) * 0.25;
         }
 
-        const targetBoost = isRevving ? 2.6 : 0.2;
-        currentBoost += (targetBoost - currentBoost) * 0.25;
-        if (currentBoost > 1.5) spoolCharged = true;
-
-        renderGauges(currentRpm, currentBoost);
-        updateDieselSound(currentRpm, currentBoost, hittingLimiter);
+        if (currentRpm > 10500) highRpmReached = true;
+        renderRpm(currentRpm);
+        updateInline4Sound(currentRpm, hittingLimiter);
     }, 45);
 
     function startRev() {
-        if (!isMuted) initDieselAudio();
+        if (!isMuted) initInline4Audio();
         isRevving = true;
         rpmWidget.classList.add('revving');
-        rpmState.textContent = 'FULL THROTTLE // SPOOLING...';
+        rpmState.textContent = 'INLINE-4 SCREAM // FULL THROTTLE';
     }
 
     function stopRev() {
-        if (isRevving && spoolCharged) {
-            triggerTurboStututu();
-            spoolCharged = false;
+        if (isRevving && highRpmReached) {
+            // Sequential overrun backfire pops & bangs upon throttle lift-off!
+            triggerExhaustPop(0.05, 1.0, true);
+            triggerExhaustPop(0.21, 0.85, true);
+            triggerExhaustPop(0.39, 0.65, true);
+            highRpmReached = false;
         }
         isRevving = false;
         rpmWidget.classList.remove('revving', 'limiter-hit');
-        rpmState.textContent = 'DIESEL IDLE // 0.2 BAR';
+        rpmState.textContent = 'INLINE-4 IDLE // TITANIUM EXHAUST';
     }
 
     ctaRev.addEventListener('mouseenter', startRev);
@@ -574,10 +560,9 @@
     btnThrottle.addEventListener('mouseleave', stopRev);
     btnThrottle.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (!isMuted) initDieselAudio();
+        if (!isMuted) initInline4Audio();
         startRev();
-        // Hold against the hard limiter for ~1.6s, then lift off for stututu!
-        setTimeout(stopRev, 1650);
+        setTimeout(stopRev, 1550);
     });
 </script>
 </body>
