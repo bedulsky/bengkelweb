@@ -533,3 +533,128 @@ footer.ti-footer a.admin-chip:hover {
     .ti-nav.active { display: flex; }
     .ti-nav a.nav-cta { margin-left: 0; text-align: center; }
 }
+
+/* === MACHINED TITANIUM SPOTLIGHT & 3D TILT === */
+.bento-card {
+    --mouse-x: 50%;
+    --mouse-y: 50%;
+    transform-style: preserve-3d;
+    will-change: transform;
+}
+.bento-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+        420px circle at var(--mouse-x) var(--mouse-y),
+        rgba(255, 85, 0, 0.13),
+        rgba(255, 255, 255, 0.04) 40%,
+        transparent 75%
+    );
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    pointer-events: none;
+    z-index: 1;
+}
+.bento-card:hover::after {
+    opacity: 1;
+}
+.bento-card > * {
+    position: relative;
+    z-index: 2;
+}
+
+/* === PIT-BOARD METRICS STRIP === */
+.metrics-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin: 20px 0;
+}
+.metric-box {
+    background: linear-gradient(145deg, rgba(25, 28, 35, 0.9), rgba(14, 16, 20, 0.95));
+    border: 1px solid var(--border-specular);
+    border-radius: var(--radius-lg);
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    position: relative;
+    overflow: hidden;
+}
+.metric-box::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 3px;
+    height: 100%;
+    background: var(--accent-orange);
+    opacity: 0.75;
+}
+.metric-val {
+    font-family: var(--font-mono);
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+}
+.metric-val span {
+    color: var(--accent-orange);
+}
+.metric-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-secondary);
+    letter-spacing: 0.06em;
+}
+
+/* === VISUAL TRACKING STEPPER === */
+.track-stepper {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin: 20px 0 24px;
+    position: relative;
+}
+.step-node {
+    background: rgba(15, 17, 22, 0.85);
+    border: 1px solid var(--border-hairline);
+    border-radius: 12px;
+    padding: 14px 16px;
+    transition: all 0.3s ease;
+}
+.step-node.done {
+    border-color: rgba(16, 185, 129, 0.45);
+    background: rgba(16, 185, 129, 0.08);
+}
+.step-node.active {
+    border-color: var(--accent-orange);
+    background: rgba(255, 85, 0, 0.12);
+    box-shadow: 0 0 22px rgba(255, 85, 0, 0.22);
+}
+.step-code {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+}
+.step-node.done .step-code { color: #34D399; }
+.step-node.active .step-code { color: var(--accent-orange); }
+.step-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+.step-desc {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+}
+
+@media (max-width: 860px) {
+    .metrics-strip { grid-template-columns: repeat(2, 1fr); }
+    .track-stepper { grid-template-columns: 1fr; }
+}

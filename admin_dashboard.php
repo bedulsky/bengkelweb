@@ -71,7 +71,7 @@ if ($result_transaksi) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Control Room — BENGKELACONG</title>
     <link rel="icon" type="image/png" sizes="128x128" href="favicon-ti.png?v=6">
-    <link rel="stylesheet" href="assets/css/titanium.css?v=3">
+    <link rel="stylesheet" href="assets/css/titanium.css?v=4">
     <style>
         .dash-layout {
             display: flex;
@@ -323,5 +323,14 @@ if ($result_transaksi) {
         </div>
     </main>
 </div>
+<script>
+document.querySelectorAll('.bento-card').forEach(card => {
+    card.addEventListener('mousemove', e => {
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
+        card.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
+    });
+});
+</script>
 </body>
 </html>

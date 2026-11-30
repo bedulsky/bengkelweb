@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>BENGKELACONG — 2W & 4W Diagnostic Garage</title>
     <link rel="icon" type="image/png" sizes="128x128" href="favicon-ti.png?v=6">
-    <link rel="stylesheet" href="assets/css/titanium.css?v=3">
+    <link rel="stylesheet" href="assets/css/titanium.css?v=4">
 </head>
 <body>
 
@@ -79,6 +79,26 @@
         </section>
     </div>
 
+    <!-- Pit-Board Telemetry Metrics Strip -->
+    <section class="metrics-strip">
+        <div class="metric-box bento-card">
+            <div class="metric-val"><span class="count-up" data-target="2480">0</span>+</div>
+            <div class="metric-label">UNIT 2W &amp; 4W TERTANGANI</div>
+        </div>
+        <div class="metric-box bento-card">
+            <div class="metric-val"><span class="count-up" data-target="99">0</span>.4%</div>
+            <div class="metric-label">AKURASI DIAGNOSTIK ECU</div>
+        </div>
+        <div class="metric-box bento-card">
+            <div class="metric-val"><span class="count-up" data-target="30">0</span> HARI</div>
+            <div class="metric-label">GARANSI PENGERJAAN</div>
+        </div>
+        <div class="metric-box bento-card">
+            <div class="metric-val"><span class="count-up" data-target="100">0</span>%</div>
+            <div class="metric-label">SUKU CADANG OEM &amp; RACING</div>
+        </div>
+    </section>
+
     <div class="bento-specs">
         <div class="bento-card">
             <div class="spec-card-num">MODULE // 01</div>
@@ -107,6 +127,38 @@
     const mobileMenu = document.getElementById('mobile-menu');
     const navMenu = document.getElementById('nav-menu');
     mobileMenu.addEventListener('click', () => { navMenu.classList.toggle('active'); });
+
+    // Cursor-tracking Titanium Spotlight & Subtle 3D Tilt
+    document.querySelectorAll('.bento-card').forEach(card => {
+        card.addEventListener('mousemove', e => {
+            const rect = card.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            card.style.setProperty('--mouse-x', `${x}px`);
+            card.style.setProperty('--mouse-y', `${y}px`);
+
+            const rotateX = ((y / rect.height) - 0.5) * -3.2;
+            const rotateY = ((x / rect.width) - 0.5) * 3.2;
+            card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateY(-2px)`;
+        });
+        card.addEventListener('mouseleave', () => {
+            card.style.transform = '';
+        });
+    });
+
+    // Smooth Count-Up Animation for Pit-Board Metrics
+    document.querySelectorAll('.count-up').forEach(el => {
+        const target = parseInt(el.dataset.target, 10);
+        const duration = 1200;
+        const startTime = performance.now();
+        function step(now) {
+            const progress = Math.min((now - startTime) / duration, 1);
+            const eased = 1 - Math.pow(1 - progress, 3);
+            el.textContent = Math.floor(eased * target).toLocaleString('en-US');
+            if (progress < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+    });
 </script>
 </body>
 </html>

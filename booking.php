@@ -38,7 +38,7 @@ if (!$layanan_result) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Booking Slot — BENGKELACONG</title>
     <link rel="icon" type="image/png" sizes="128x128" href="favicon-ti.png?v=6">
-    <link rel="stylesheet" href="assets/css/titanium.css?v=3">
+    <link rel="stylesheet" href="assets/css/titanium.css?v=4">
 </head>
 <body>
 <header class="ti-header">
@@ -128,6 +128,15 @@ if (!$layanan_result) {
     const mobileMenu = document.getElementById('mobile-menu');
     const navMenu = document.getElementById('nav-menu');
     mobileMenu.addEventListener('click', () => { navMenu.classList.toggle('active'); });
+</script>
+<script>
+document.querySelectorAll('.bento-card').forEach(card => {
+    card.addEventListener('mousemove', e => {
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
+        card.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
+    });
+});
 </script>
 </body>
 </html>
